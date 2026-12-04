@@ -211,6 +211,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     $posRoutes = function () {
         Route::get('/pos', [POSController::class, 'index'])->name('pos');
         Route::get('/pos/table-sessions', [TableController::class, 'getOpenSessions'])->name('table_sessions');
+        Route::put('/pos/table-sessions/{tableSession}/heads', [TableController::class, 'updateSessionHeads'])
+            ->name('pos.table-sessions.heads');
         Route::get('/pos-items', [POSController::class, 'indexPosItems'])->name('pos-items');
         Route::get('/pos/verify-voucher/{voucher_code}', [POSController::class, 'verifyVoucher'])->name('pos.verify-voucher');
         Route::post('/verify-manager-password', [POSController::class, 'verifyManagerPassword'])->name('verify-manager-password');

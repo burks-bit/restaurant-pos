@@ -27,7 +27,7 @@ npm run build
 Hindi ko ginalaw sa session na ito (pre-existing / prior session)
 routes/web.php, database/seeders/RouteSeeder.php, FinanceNavLinks.vue, at ang Earning/Deduction Types controllers/services/tests/docs — huwag isama sa patch kung hindi kailangan
 
-
+Added new feature in these files
 resources/js/Components/NavLinks/AdminNavLinks.vue - DONE
 resources/js/Pages/EarningTypes/Index.vue - DONE
 resources/js/Pages/DeductionTypes/Index.vue - DONE

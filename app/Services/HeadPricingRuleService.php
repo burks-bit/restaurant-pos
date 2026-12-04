@@ -24,6 +24,8 @@ class HeadPricingRuleService
                 'name' => $scheme->name,
                 'type' => $scheme->type,
                 'description' => $scheme->description,
+                'effectivity_start' => $scheme->effectivity_start ? $scheme->effectivity_start->format('Y-m-d\TH:i') : null,
+                'effectivity_end' => $scheme->effectivity_end ? $scheme->effectivity_end->format('Y-m-d\TH:i') : null,
                 'is_active' => $scheme->is_active,
                 'created_at' => $scheme->created_at,
                 'updated_at' => $scheme->updated_at,
@@ -58,6 +60,8 @@ class HeadPricingRuleService
                 'name' => $data['name'],
                 'type' => $data['type'],
                 'description' => $data['description'] ?? null,
+                'effectivity_start' => $data['effectivity_start'] ?? null,
+                'effectivity_end' => $data['effectivity_end'] ?? null,
                 'is_active' => $data['is_active'],
             ]);
         });
@@ -70,6 +74,8 @@ class HeadPricingRuleService
                 'name' => $data['name'],
                 'type' => $data['type'],
                 'description' => $data['description'] ?? null,
+                'effectivity_start' => $data['effectivity_start'] ?? null,
+                'effectivity_end' => $data['effectivity_end'] ?? null,
                 'is_active' => $data['is_active'],
             ]);
 

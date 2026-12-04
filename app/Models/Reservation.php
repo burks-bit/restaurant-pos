@@ -5,6 +5,8 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Carbon\Carbon;
+use App\Models\Order;
+use App\Models\OrderPayment;
 
 class Reservation extends Model
 {
@@ -102,5 +104,33 @@ class Reservation extends Model
     public function package()
     {
         return $this->belongsTo(Package::class);
+    }
+
+    public function feeCollected(): float
+    {
+        return (float) OrderPayment::whereHas('order', function ($q) {
+            $q->where('reservation_id', $this->id)
+              ->whereNull('table_number')
+              ->where('status', 'paid');
+        })
+            ->where('is_void', 0)
+            ->whereHas('paymentMethod', fn ($q) => $q->where('is_refund', 0))
+            ->sum('amount');
+    }
+
+    public function hasRsvpOrder(): bool
+    {
+        return Order::where('reservation_id', $this->id)
+            ->whereNull('table_number')
+            ->exists();
+    }
+
+    public function feeAvailable(): float
+    {
+        if (! $this->hasRsvpOrder()) {
+            return max(0, (float) $this->reservation_fee);
+        }
+
+        return $this->feeCollected();
     }
 }

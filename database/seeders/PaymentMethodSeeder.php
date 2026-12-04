@@ -139,6 +139,23 @@ class PaymentMethodSeeder extends Seeder
                 'is_cash' => false,
                 'is_active' => true,
             ],
+            [
+                'name' => 'Reservation Fee',
+                'code' => 'reservation_fee',
+                'type' => 'digital',
+                'requires_reference' => false,
+                'is_cash' => false,
+                'is_active' => true,
+            ],
+            [
+                'name' => 'Refund',
+                'code' => 'refund',
+                'type' => 'cash',
+                'requires_reference' => false,
+                'is_cash' => true,
+                'is_active' => true,
+                'is_refund' => true,
+            ],
         ];
 
         foreach ($methods as $method) {

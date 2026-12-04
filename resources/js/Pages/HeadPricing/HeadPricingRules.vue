@@ -53,6 +53,13 @@
                   <span class="inline-flex rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium uppercase text-blue-700">
                     {{ scheme.type }}
                   </span>
+
+                  <span
+                    v-if="scheme.effectivity_start || scheme.effectivity_end"
+                    class="inline-flex rounded-full bg-gray-100 px-2.5 py-0.5 text-xs font-medium text-gray-700"
+                  >
+                    Effective: {{ formatEffectivity(scheme.effectivity_start) }} – {{ formatEffectivity(scheme.effectivity_end) }}
+                  </span>
                 </div>
 
                 <p class="mt-1 text-sm text-gray-500">
@@ -193,6 +200,25 @@
             ></textarea>
           </div>
 
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-sm font-medium text-gray-700">Effectivity Start</label>
+              <input
+                v-model="newSchemeForm.effectivity_start"
+                type="datetime-local"
+                class="w-full rounded border px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-sm font-medium text-gray-700">Effectivity End</label>
+              <input
+                v-model="newSchemeForm.effectivity_end"
+                type="datetime-local"
+                class="w-full rounded border px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+          </div>
+
           <div>
             <label class="mb-1 block text-sm font-medium text-gray-700">Active</label>
             <select
@@ -263,6 +289,25 @@
               rows="3"
               class="w-full rounded border px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
             ></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-sm font-medium text-gray-700">Effectivity Start</label>
+              <input
+                v-model="editSchemeForm.effectivity_start"
+                type="datetime-local"
+                class="w-full rounded border px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-sm font-medium text-gray-700">Effectivity End</label>
+              <input
+                v-model="editSchemeForm.effectivity_end"
+                type="datetime-local"
+                class="w-full rounded border px-3 py-2 text-sm focus:border-blue-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
+              />
+            </div>
           </div>
 
           <div>
@@ -470,6 +515,7 @@ const {
   deleteRule,
 
   formatAmount,
+  formatEffectivity,
   getRuleConditionText,
 } = useHeadPricingRulesIndex()
 </script>

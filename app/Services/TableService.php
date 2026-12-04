@@ -752,6 +752,73 @@ class TableService
             ->orderBy('ref_no')
             ->get();
 
+        $table_sessions->each(function ($session) {
+            $session->reservation_fee_available = $session->reservation?->feeAvailable() ?? 0;
+        });
+
         return response()->json(['table_sessions' => $table_sessions]);
+    }
+
+    public function updateSessionHeads(Request $request, TableSession $tableSession)
+    {
+        return DB::transaction(function () use ($request, $tableSession) {
+            $session = TableSession::with('headCounts')
+                ->lockForUpdate()
+                ->findOrFail($tableSession->id);
+
+            if ($session->status !== 'open' || $session->order_id !== null) {
+                return response()->json(['message' => 'Session is no longer open.'], 422);
+            }
+
+            if ($session->package_id !== null || (float) $session->package_price > 0) {
+                return response()->json(['message' => 'Package sessions have a fixed price and pax.'], 422);
+            }
+
+            $heads = $session->headCounts->keyBy('id');
+            $submitted = collect($request->heads)->keyBy(fn ($row) => (int) $row['id']);
+
+            if ($submitted->keys()->sort()->values()->all() !== $heads->keys()->sort()->values()->all()) {
+                return response()->json([
+                    'message' => 'Submit every head row for this session, and only rows that belong to it.',
+                ], 422);
+            }
+
+            $updates = [];
+            $total = 0.0;
+            $pax = 0;
+
+            foreach ($heads as $id => $head) {
+                $qty = max(0, (int) $submitted[$id]['qty']);
+                $subtotal = round($qty * (float) $head->price_snapshot, 2);
+
+                $updates[$id] = ['qty' => $qty, 'subtotal' => $subtotal];
+                $pax += $qty;
+                $total += $subtotal;
+            }
+
+            if ($pax < 1) {
+                return response()->json(['message' => 'At least 1 pax is required.'], 422);
+            }
+
+            foreach ($updates as $id => $values) {
+                $heads[$id]->update($values);
+            }
+
+            $session->update([
+                'pax' => $pax,
+                'total_amount' => round($total, 2),
+            ]);
+
+            $fresh = $session->fresh([
+                'table', 'headCounts.headRule', 'addons', 'reservation',
+            ]);
+
+            $fresh->reservation_fee_available = $fresh->reservation?->feeAvailable() ?? 0;
+
+            return response()->json([
+                'success' => true,
+                'table_session' => $fresh,
+            ]);
+        });
     }
 }

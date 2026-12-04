@@ -85,13 +85,14 @@ class CashRegisterService
             ->where('ord.status', 'paid')
             ->when($currentShiftId, fn($q) => $q->where('ord.shift_id', $currentShiftId))
             ->when($isCashier, fn($q) => $q->where('ord.user_id', $user->id))
-            ->groupBy('pm.id', 'pm.name')
-            ->select('pm.id', 'pm.name', DB::raw('SUM(ordp.amount) as total'))
+            ->groupBy('pm.id', 'pm.name', 'pm.is_cash')
+            ->select('pm.id', 'pm.name', 'pm.is_cash', DB::raw('SUM(ordp.amount) as total'))
             ->get()
             ->map(fn($row) => [
-                'id'    => $row->id,
-                'name'  => $row->name,
-                'total' => (float) $row->total,
+                'id'      => $row->id,
+                'name'    => $row->name,
+                'is_cash' => (bool) $row->is_cash,
+                'total'   => (float) $row->total,
             ])
             ->values()
             ->toArray();
@@ -119,7 +120,9 @@ class CashRegisterService
         }
 
         // ── Backward-compat totals (used by expectedCashOnHand in composable) ─
-        $totalCashSales  = collect($paymentSummary)->firstWhere('id', 1)['total'] ?? 0;
+        $totalCashSales  = collect($paymentSummary)
+            ->where('is_cash', true)
+            ->sum('total');
         $totalGcashSales = collect($paymentSummary)->firstWhere('id', 2)['total'] ?? 0;
 
         // ── Cash registers ────────────────────────────────────────────────────
@@ -133,7 +136,7 @@ class CashRegisterService
                 $cr->denomination = $cr->denomination
                     ? json_decode($cr->denomination, true)
                     : [];
-                $cr->over_short = $cr->cash_on_hand - $cr->net_sales;
+                $cr->over_short = $cr->cash_on_hand - $cr->expected_cash_on_hand;
                 return $cr;
             });
 
@@ -180,7 +183,7 @@ class CashRegisterService
                   ->whereDate('created_at', $date)
                   ->where('status', 'paid');
             })
-            ->whereHas('paymentMethod', fn($q) => $q->where('id', 1))
+            ->whereHas('paymentMethod', fn($q) => $q->where('is_cash', true))
             ->where('is_void', false)
             ->sum('amount');
 
@@ -265,7 +268,7 @@ class CashRegisterService
                 $cr->denomination = $cr->denomination
                     ? json_decode($cr->denomination, true)
                     : [];
-                $cr->over_short = $cr->cash_on_hand - $cr->net_sales;
+                $cr->over_short = $cr->cash_on_hand - $cr->expected_cash_on_hand;
                 return $cr;
             });
 

@@ -703,9 +703,18 @@ class ReportService
             ->when($hasCashierFilter, fn($q) => $q->whereIn('ord.user_id', $targetUserIds))
             ->sum('ordp.amount');
 
-        // Total Sales + Plus DP - Less DP == actual new cash collected today
+        // ── Less Refunds: reservation-fee refunds paid out today ──
+        $lessRefunds = (float) $baseOrderQuery()
+            ->join('order_payments as ordp', 'ordp.order_id', '=', 'ord.id')
+            ->join('payment_methods as pm', 'pm.id', '=', 'ordp.payment_method_id')
+            ->where('pm.is_refund', 1)
+            ->where('ordp.is_void', 0)
+            ->when($hasCashierFilter, fn($q) => $q->whereIn('ord.user_id', $targetUserIds))
+            ->sum(DB::raw('ABS(ordp.amount)'));
+
+        // Total Sales + Plus DP - Less DP - Less Refunds == actual new cash collected today
         // (identical to grossSales from buildPaymentsBreakdown, just derived via subtotal instead of payment rows)
-        $totalAmountOfSales = $totalSales + $plusDP - $lessDP;
+        $totalAmountOfSales = $totalSales + $plusDP - $lessDP - $lessRefunds;
 
         // ── Expenses ──
         $lessExpenses = (float) Expense::when(
@@ -738,6 +747,7 @@ class ReportService
             'totalSales'         => $totalSales,
             'plusDP'             => $plusDP,
             'lessDP'             => $lessDP,
+            'lessRefunds'        => $lessRefunds,
             'totalAmountOfSales' => $totalAmountOfSales,
             'lessExpenses'       => $lessExpenses,
             'remainingCash'      => $remainingCash,
@@ -797,7 +807,24 @@ class ReportService
                 ->sum('ordp.amount');
         };
 
-        $totalCashSales  = $buildMethodTotal(1);
+        $totalRefunds = (float) DB::table('orders as ord')
+            ->join('order_payments as ordp', 'ordp.order_id', '=', 'ord.id')
+            ->join('payment_methods as pm', 'pm.id', '=', 'ordp.payment_method_id')
+            ->where('pm.is_refund', 1)
+            ->where('ordp.is_void', 0)
+            ->where('ord.status', 'paid')
+            ->when($startDate && $endDate, fn($q) => $q->whereBetween('ord.created_at', [
+                $startDate . ' 00:00:00',
+                $endDate   . ' 23:59:59',
+            ]))
+            ->when($hasCashierFilter, fn($q) => $q->whereIn('ord.user_id', $targetUserIds))
+            ->when(
+                !is_null($shiftId) && $shiftId !== 'All',
+                fn($q) => $q->where('ord.shift_id', $shiftId)
+            )
+            ->sum(DB::raw('ABS(ordp.amount)'));
+
+        $totalCashSales  = $buildMethodTotal(1) - $totalRefunds;
         $totalGcashSales = $buildMethodTotal(2);
         $totalMayaSales  = $buildMethodTotal(3);
 
@@ -872,6 +899,7 @@ class ReportService
             'totalCashSales',
             'totalGcashSales',
             'totalMayaSales',
+            'totalRefunds',
             'totalReservationFees',
             'consumedAddons',
             'grossSales',
@@ -963,6 +991,7 @@ class ReportService
                 $summary['totalSales'],
                 $summary['plusDP'],
                 $summary['lessDP'],
+                $summary['lessRefunds'],
                 $summary['totalAmountOfSales'],
                 $summary['lessExpenses'],
                 $summary['remainingCash'],

@@ -19,6 +19,7 @@ class SalesSummaryExport implements FromArray, WithEvents, WithTitle
     protected float  $totalSales;
     protected float  $plusDP;
     protected float  $lessDP;
+    protected float  $lessRefunds;
     protected float  $totalAmountOfSales;
     protected float  $lessExpenses;
     protected float  $remainingCash;
@@ -32,6 +33,7 @@ class SalesSummaryExport implements FromArray, WithEvents, WithTitle
         float  $totalSales,
         float  $plusDP,
         float  $lessDP,
+        float  $lessRefunds,
         float  $totalAmountOfSales,
         float  $lessExpenses,
         float  $remainingCash,
@@ -44,6 +46,7 @@ class SalesSummaryExport implements FromArray, WithEvents, WithTitle
         $this->totalSales         = $totalSales;
         $this->plusDP             = $plusDP;
         $this->lessDP             = $lessDP;
+        $this->lessRefunds        = $lessRefunds;
         $this->totalAmountOfSales = $totalAmountOfSales;
         $this->lessExpenses       = $lessExpenses;
         $this->remainingCash      = $remainingCash;
@@ -114,6 +117,7 @@ class SalesSummaryExport implements FromArray, WithEvents, WithTitle
 
                 $leftRows[] = ['Plus DP', $this->plusDP];
                 $leftRows[] = ['Less DP', $this->lessDP];
+                $leftRows[] = ['Less Refunds', $this->lessRefunds];
                 $leftRows[] = ['Total Amount of Sales', $this->totalAmountOfSales];
                 $leftRows[] = ['Less Expenses', $this->lessExpenses];
                 $leftRows[] = ['Remaining Cash', $this->remainingCash];

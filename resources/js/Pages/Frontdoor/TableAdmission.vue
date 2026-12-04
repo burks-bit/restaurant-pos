@@ -256,8 +256,9 @@
                       v-for="scheme in activePricingSchemes"
                       :key="scheme.id"
                       :value="scheme.id"
+                      :disabled="!isPricingSchemeAvailable(scheme)"
                     >
-                      {{ scheme.name }} ({{ scheme.type }})
+                      {{ scheme.name }} ({{ scheme.type }}){{ isPricingSchemeAvailable(scheme) ? '' : ' — Not available now' }}
                     </option>
                   </select>
 
@@ -497,6 +498,7 @@ const {
   tableSearch,
   filteredTables,
   activePricingSchemes,
+  isPricingSchemeAvailable,
   selectedPricingScheme,
   activeHeadPrices,
   selectedTable,

@@ -13,12 +13,14 @@ class PaymentMethod extends Model
         'requires_reference',
         'is_cash',
         'is_active',
+        'is_refund',
     ];
 
     protected $casts = [
         'requires_reference' => 'boolean',
         'is_cash' => 'boolean',
         'is_active' => 'boolean',
+        'is_refund' => 'boolean',
     ];
 
     /*

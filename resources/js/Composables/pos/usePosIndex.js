@@ -92,7 +92,9 @@ export function usePosIndex() {
       package_pax: Number(session.package_pax ?? 0),
       package_name: session.package_name ?? session.package?.name ?? null,
       is_package: !!(session.package_id || Number(session.package_price ?? 0) > 0),
-      reservation_fee: Number(session.reservation?.reservation_fee ?? 0),
+      reservation_fee: Number(
+        session.reservation_fee_available ?? session.reservation?.reservation_fee ?? 0
+      ),
     }
   }
 
@@ -127,7 +129,7 @@ export function usePosIndex() {
   }
 
   const activePaymentMethods = computed(() => {
-    return (payment_methods.value ?? []).filter(method => Number(method.is_active) === 1)
+    return (payment_methods.value ?? []).filter(method => Number(method.is_active) === 1 && !method.is_refund && method.code !== 'reservation_fee')
   })
 
   function createPaymentLine() {
@@ -224,6 +226,107 @@ export function usePosIndex() {
       console.error('Refresh error:', error)
     } finally {
       loading.value = false
+    }
+  }
+
+  const isSavingHeads = ref(false)
+
+  const showPaxModal = ref(false)
+  const paxDraft = ref([])
+  const paxError = ref('')
+
+  const canEditPax = computed(() => {
+    if (!cart.value.length) return false
+    const session = cart.value[0]
+    return !session.is_package && (session.head_counts?.length ?? 0) > 0
+  })
+
+  const paxDraftTotalPax = computed(() =>
+    paxDraft.value.reduce((sum, head) => sum + Number(head.qty || 0), 0)
+  )
+
+  const paxDraftBaseSubtotal = computed(() => {
+    const total = paxDraft.value.reduce((sum, head) => {
+      return sum + Number(head.qty || 0) * Number(head.price_snapshot || 0)
+    }, 0)
+    return Math.round(total * 100) / 100
+  })
+
+  const openPaxModal = () => {
+    if (!canEditPax.value) {
+      showToastMessage('Pax cannot be edited for this session.')
+      return
+    }
+
+    paxDraft.value = cart.value[0].head_counts.map((head) => ({
+      id: head.id,
+      label: head.head_rule?.label ?? 'Pax',
+      price_snapshot: Number(head.price_snapshot || 0),
+      qty: Number(head.qty || 0),
+    }))
+    paxError.value = ''
+    showPaxModal.value = true
+  }
+
+  const closePaxModal = () => {
+    if (isSavingHeads.value) return
+    showPaxModal.value = false
+    paxDraft.value = []
+    paxError.value = ''
+  }
+
+  const updatePaxDraftQty = (head) => {
+    head.qty = Math.max(0, Math.floor(Number(head.qty || 0)))
+  }
+
+  const savePaxModal = async () => {
+    if (isSavingHeads.value || !canEditPax.value) return
+
+    if (paxDraftTotalPax.value < 1) {
+      paxError.value = 'At least 1 pax is required.'
+      return
+    }
+
+    const currentHeads = cart.value[0].head_counts
+    const unchanged = currentHeads.length === paxDraft.value.length
+      && currentHeads.every((head) => {
+        const draft = paxDraft.value.find((row) => Number(row.id) === Number(head.id))
+        return draft && Number(draft.qty) === Number(head.qty)
+      })
+
+    if (unchanged) {
+      closePaxModal()
+      return
+    }
+
+    isSavingHeads.value = true
+    paxError.value = ''
+
+    try {
+      const { data } = await axios.put(
+        `/${prefix.value}/pos/table-sessions/${cart.value[0].id}/heads`,
+        { heads: paxDraft.value.map((head) => ({ id: head.id, qty: head.qty })) }
+      )
+
+      const updated = data.table_session
+      cart.value[0].head_counts = updated.head_counts
+      cart.value[0].pax = updated.pax
+      cart.value[0].total_amount = updated.total_amount
+
+      const index = table_sessions.value.findIndex(
+        (session) => Number(session.id) === Number(updated.id)
+      )
+      if (index !== -1) {
+        table_sessions.value[index] = { ...table_sessions.value[index], ...updated }
+      }
+
+      showPaxModal.value = false
+      paxDraft.value = []
+      showToastMessage('Pax updated.')
+    } catch (error) {
+      paxError.value = error.response?.data?.message || 'Failed to save pax.'
+    } finally {
+      isSavingHeads.value = false
     }
   }
 
@@ -783,22 +886,25 @@ export function usePosIndex() {
     return Math.max(0, subtotal.value - discountAmount.value - reservationFee.value)
   })
 
+  const billBeforeFee = computed(() =>
+    Math.max(0, Number(subtotal.value || 0) - Number(discountAmount.value || 0))
+  )
+  const appliedReservationFee = computed(() =>
+    Math.min(Number(reservationFee.value || 0), billBeforeFee.value)
+  )
+  const refundAmount = computed(() =>
+    Math.max(0, Number(reservationFee.value || 0) - billBeforeFee.value)
+  )
+
   const validatePayments = () => {
-    if (!paymentLines.value.length) {
-      return 'Please add at least one payment method.'
-    }
+    if (Number(totalPrice.value || 0) <= 0) return null
 
-    for (const line of paymentLines.value) {
-      if (!line.payment_method_id) {
-        return 'Please select a payment method.'
-      }
+    const validLines = paymentLines.value.filter((line) => Number(line.amount || 0) > 0)
+    if (!validLines.length) return 'Please add at least one payment method.'
 
-      if (Number(line.amount || 0) <= 0) {
-        return 'Each payment amount must be greater than 0.'
-      }
-
+    for (const line of validLines) {
+      if (!line.payment_method_id) return 'Please select a payment method.'
       const method = getPaymentMethod(line)
-
       if (method?.requires_reference && !String(line.reference_no || '').trim()) {
         return `${method.name} reference no. is required.`
       }
@@ -814,6 +920,11 @@ export function usePosIndex() {
   const checkoutSelectedTable = async () => {
     if (cart.value.length === 0) {
       showToastMessage('Please select a table first.')
+      return
+    }
+
+    if (isSavingHeads.value) {
+      showToastMessage('Please wait for the pax save to finish.')
       return
     }
 
@@ -841,18 +952,21 @@ export function usePosIndex() {
         total_amount: totalPrice.value,
         total_paid: totalPaid.value,
         change_amount: changeAmount.value,
-        payments: paymentLines.value.map((line) => ({
-          payment_method_id: line.payment_method_id,
-          amount: Number(line.amount || 0),
-          reference_no: lineRequiresReference(line)
-            ? String(line.reference_no || '').trim()
-            : null,
-          remarks: String(line.remarks || '').trim() || null,
-        })),
+        payments: paymentLines.value
+          .filter((line) => Number(line.amount || 0) > 0)
+          .map((line) => ({
+            payment_method_id: line.payment_method_id,
+            amount: Number(line.amount || 0),
+            reference_no: lineRequiresReference(line)
+              ? String(line.reference_no || '').trim()
+              : null,
+            remarks: String(line.remarks || '').trim() || null,
+          })),
         voucher_code: voucherCode.value,
         voucher_discount: voucherDiscount.value,
         approving_manager: selectedManager.value,
         reservation_fee_used: reservationFee.value,
+        refund_amount: refundAmount.value,
         reservation_id: cart.value[0]?.reservation?.id ?? null,  // ← add this
         additional_pax_amount: additionalPaxAmount.value,
         time_extension_amount: timeExtensionCharge.value,
@@ -1036,6 +1150,17 @@ export function usePosIndex() {
     addonSelectedTotal,
 
     refreshList,
+    isSavingHeads,
+    showPaxModal,
+    paxDraft,
+    paxError,
+    canEditPax,
+    paxDraftTotalPax,
+    paxDraftBaseSubtotal,
+    openPaxModal,
+    closePaxModal,
+    updatePaxDraftQty,
+    savePaxModal,
     selectTable,
     removeFromCart,
     removeAddon,
@@ -1071,6 +1196,9 @@ export function usePosIndex() {
     subtotal,
     discountAmount,
     totalPrice,
+    billBeforeFee,
+    appliedReservationFee,
+    refundAmount,
     sessionPax,
     totalPax,
     perHeadRate,

@@ -33,6 +33,8 @@ class HeadPricingRuleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string'],
+            'effectivity_start' => ['nullable', 'date'],
+            'effectivity_end' => ['nullable', 'date'],
             'is_active' => ['required', 'boolean'],
         ]);
 
@@ -55,6 +57,8 @@ class HeadPricingRuleController extends Controller
             'name' => ['required', 'string', 'max:255'],
             'type' => ['required', 'string', 'max:50'],
             'description' => ['nullable', 'string'],
+            'effectivity_start' => ['nullable', 'date'],
+            'effectivity_end' => ['nullable', 'date'],
             'is_active' => ['required', 'boolean'],
         ]);
 

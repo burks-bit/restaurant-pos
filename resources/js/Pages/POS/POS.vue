@@ -82,12 +82,23 @@
                   </p>
                 </div>
 
-                <button
-                  class="text-red-600 text-sm hover:text-red-700"
-                  @click="removeFromCart(0)"
-                >
-                  Remove
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    v-if="canEditPax"
+                    type="button"
+                    class="inline-flex items-center rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+                    @click="openPaxModal"
+                  >
+                    <i class="fa fa-pencil mr-1" aria-hidden="true"></i>Edit Pax
+                  </button>
+                  <button
+                    type="button"
+                    class="inline-flex items-center rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-red-700"
+                    @click="removeFromCart(0)"
+                  >
+                    <i class="fa fa-trash mr-1" aria-hidden="true"></i>Remove
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -132,10 +143,10 @@
                   <div class="flex justify-between items-start">
                     <div>
                       <p class="font-medium text-gray-800">{{ head.head_rule?.label }}</p>
-                      <p class="text-sm text-gray-500 mt-1">
-                        <!-- {{ total_sales_per_cashier.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }} -->
-                        ₱{{ Number(head.price_snapshot).toFixed(2) }} × {{ head.qty }}
-                      </p>
+                      <div class="flex items-center gap-2">
+                        <span class="text-sm text-gray-500">₱{{ Number(head.price_snapshot).toFixed(2) }}</span>
+                        <span class="text-sm font-medium text-gray-700">×{{ head.qty }}</span>
+                      </div>
                     </div>
 
                     <div class="font-semibold text-gray-800">
@@ -155,7 +166,25 @@
 
         <!-- RIGHT COLUMN -->
         <div class="bg-white p-5 rounded-xl shadow-lg min-h-[700px]">
-          <h2 class="text-xl font-semibold mb-4">Add-ons / Leftovers / Checkout</h2>
+          <div class="flex flex-wrap items-center gap-2 mb-4">
+            <h2 class="text-xl font-semibold">Add-ons / Leftovers / Checkout</h2>
+
+            <div v-if="cart.length > 0" class="flex flex-wrap items-center gap-2">
+              <button
+                @click="openAddonModal"
+                class="inline-flex items-center rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
+              >
+                <i class="fa fa-plus-circle mr-1"></i>Select Add-ons
+              </button>
+
+              <button
+                @click="openLeftoverModal"
+                class="inline-flex items-center rounded bg-orange-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-orange-700"
+              >
+                <i class="fa fa-cutlery mr-1"></i>Post Leftover
+              </button>
+            </div>
+          </div>
 
           <div v-if="cart.length === 0" class="border rounded-lg p-6 bg-gray-50 text-center text-gray-500">
             Select a table first before posting add-ons, leftovers, and payment.
@@ -163,26 +192,9 @@
 
           <div v-else class="space-y-4">
 
-            <!-- ACTION BUTTONS -->
-            <div class="flex flex-wrap gap-2">
-              <button
-                @click="openAddonModal"
-                class="bg-blue-600 text-white px-4 py-2 rounded text-sm hover:bg-blue-700"
-              >
-                <i class="fa fa-plus-circle mr-1"></i> Select Add-ons
-              </button>
-
-              <button
-                @click="openLeftoverModal"
-                class="bg-orange-600 text-white px-4 py-2 rounded text-sm hover:bg-orange-700"
-              >
-                <i class="fa fa-cutlery mr-1"></i> Post Leftover
-              </button>
-            </div>
-
             <!-- ADD-ONS -->
-            <div class="border rounded-xl p-4">
-              <div class="flex items-center justify-between mb-3">
+            <div class="border rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
                 <h3 class="font-semibold text-gray-800 text-lg">Add-ons</h3>
                 <button
                   @click="openAddonModal"
@@ -196,11 +208,11 @@
                 No add-ons posted yet.
               </div>
               
-              <div v-else class="space-y-3">
+              <div v-else class="space-y-2">
                 <div
                   v-for="(addon, index) in selectedAddons"
                   :key="addon.id ?? `addon-${index}`"
-                  class="border rounded-lg p-3"
+                  class="border rounded-lg p-2"
                 >
                   <div class="flex justify-between items-start gap-3">
                     
@@ -214,7 +226,7 @@
                     </div>
 
                     <!-- RIGHT -->
-                    <div class="text-right space-y-2">
+                    <div class="text-right space-y-1">
                       <p class="font-semibold text-gray-800">
                         ₱{{ Number(addon.subtotal).toFixed(2) }}
                       </p>
@@ -250,15 +262,15 @@
                 </div>
               </div>
 
-              <div class="border-t mt-4 pt-4 flex justify-between font-semibold text-gray-900">
+              <div class="border-t mt-3 -mx-3 -mb-3 px-3 py-2 rounded-b-xl bg-blue-50 flex justify-between font-semibold text-gray-900">
                 <span>Add-ons Total</span>
                 <span>₱{{ addonsTotal.toFixed(2) }}</span>
               </div>
             </div>
 
             <!-- LEFTOVERS -->
-            <div class="border rounded-xl p-4">
-              <div class="flex items-center justify-between mb-3">
+            <div class="border rounded-xl p-3">
+              <div class="flex items-center justify-between mb-2">
                 <h3 class="font-semibold text-gray-800 text-lg">Leftover Charges</h3>
                 <button
                   @click="openLeftoverModal"
@@ -272,11 +284,11 @@
                 No leftover charges posted yet.
               </div>
 
-              <div v-else class="space-y-3">
+              <div v-else class="space-y-2">
                 <div
                   v-for="(leftover, index) in leftovers"
                   :key="`leftover-${index}`"
-                  class="border rounded-lg p-3"
+                  class="border rounded-lg p-2"
                 >
                   <div class="flex justify-between items-start gap-3">
                     <div>
@@ -306,7 +318,7 @@
                 </div>
               </div>
 
-              <div class="border-t mt-4 pt-4 flex justify-between font-semibold text-gray-900">
+              <div class="border-t mt-3 -mx-3 -mb-3 px-3 py-2 rounded-b-xl bg-blue-50 flex justify-between font-semibold text-gray-900">
                 <span>Leftover Total</span>
                 <span>₱{{ leftoversTotal.toFixed(2) }}</span>
               </div>
@@ -413,9 +425,14 @@
                   <span>₱{{ timeExtensionCharge.toFixed(2) }}</span>
                 </div>
                 
-                <div v-if="reservationFee > 0" class="flex justify-between text-green-600">
-                  <span>Reservation Fee (paid)</span>
-                  <span>-₱{{ Number(reservationFee).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+                <div v-if="appliedReservationFee > 0" class="flex justify-between text-green-600">
+                  <span>Reservation Fee (applied)</span>
+                  <span>-₱{{ Number(appliedReservationFee).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+                </div>
+
+                <div v-if="refundAmount > 0" class="flex justify-between text-red-600 font-semibold">
+                  <span>Refund (cash)</span>
+                  <span>₱{{ Number(refundAmount).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
                 </div>
 
                 <div class="flex justify-between">
@@ -529,13 +546,97 @@
 
                 <button
                   @click="checkoutSelectedTable"
-                  class="w-full bg-gray-800 text-white px-4 py-3 rounded hover:bg-black"
+                  :disabled="isSavingHeads || isLoading"
+                  class="w-full bg-gray-800 text-white px-4 py-3 rounded hover:bg-black disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <i class="fa fa-check-circle mr-1" aria-hidden="true"></i> Checkout
                 </button>
               </div>
 
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- EDIT PAX MODAL -->
+      <div
+        v-if="showPaxModal"
+        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+      >
+        <div class="bg-white rounded-lg w-full max-w-md p-6">
+          <div class="flex justify-between items-center mb-4">
+            <h2 class="text-xl font-semibold">Edit Pax</h2>
+            <button
+              type="button"
+              class="text-gray-500 hover:text-black"
+              :disabled="isSavingHeads"
+              @click="closePaxModal"
+            >
+              <i class="fa fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <div class="space-y-3">
+            <div
+              v-for="head in paxDraft"
+              :key="head.id"
+              class="border rounded-lg p-3"
+            >
+              <div class="flex justify-between items-start gap-3">
+                <div>
+                  <p class="font-medium text-gray-800">{{ head.label }}</p>
+                  <p class="text-sm text-gray-500">
+                    ₱{{ Number(head.price_snapshot).toFixed(2) }}
+                  </p>
+                </div>
+
+                <div class="flex items-center gap-2">
+                  <input
+                    v-model.number="head.qty"
+                    type="number"
+                    min="0"
+                    step="1"
+                    class="w-20 border rounded px-2 py-1 text-sm"
+                    :disabled="isSavingHeads"
+                    @input="updatePaxDraftQty(head)"
+                  >
+                  <span class="font-semibold text-gray-800">
+                    ₱{{ (Number(head.qty || 0) * Number(head.price_snapshot || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="border-t pt-3 flex justify-between text-sm">
+              <span class="text-gray-600">Total pax: <strong>{{ paxDraftTotalPax }}</strong></span>
+              <span class="text-gray-800 font-semibold">
+                Base: ₱{{ Number(paxDraftBaseSubtotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+              </span>
+            </div>
+
+            <p v-if="paxError" class="text-red-600 text-sm">{{ paxError }}</p>
+          </div>
+
+          <div class="flex justify-end gap-2 mt-6">
+            <button
+              type="button"
+              class="px-4 py-2 bg-gray-300 rounded disabled:opacity-50"
+              :disabled="isSavingHeads"
+              @click="closePaxModal"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+              :disabled="isSavingHeads"
+              @click="savePaxModal"
+            >
+              <span v-if="isSavingHeads">
+                <i class="fa fa-spinner fa-spin mr-1" aria-hidden="true"></i>Saving...
+              </span>
+              <span v-else>Update Pax</span>
+            </button>
           </div>
         </div>
       </div>
@@ -959,6 +1060,9 @@ const {
   subtotal,
   discountAmount,
   totalPrice,
+  billBeforeFee,
+  appliedReservationFee,
+  refundAmount,
   changeAmount,
   sessionPax,
   totalPax,
@@ -970,6 +1074,17 @@ const {
   addonSelectedTotal,
 
   refreshList,
+  isSavingHeads,
+  showPaxModal,
+  paxDraft,
+  paxError,
+  canEditPax,
+  paxDraftTotalPax,
+  paxDraftBaseSubtotal,
+  openPaxModal,
+  closePaxModal,
+  updatePaxDraftQty,
+  savePaxModal,
   selectTable,
   removeFromCart,
   removeAddon,

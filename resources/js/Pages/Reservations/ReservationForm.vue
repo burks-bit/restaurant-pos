@@ -107,7 +107,14 @@
             @change="$emit('scheme-change', form.pricing_scheme_id)"
           >
             <option value="" disabled>Select scheme...</option>
-            <option v-for="s in pricingSchemes" :key="s.id" :value="s.id">{{ s.name }}</option>
+            <option
+              v-for="s in pricingSchemes"
+              :key="s.id"
+              :value="s.id"
+              :disabled="!isPricingSchemeAvailable(s)"
+            >
+              {{ s.name }}{{ isPricingSchemeAvailable(s) ? '' : ' — Not available now' }}
+            </option>
           </select>
         </div>
       </div>
@@ -391,6 +398,7 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue'
+import { isPricingSchemeAvailable } from '@/utils/pricingScheme'
 
 const props = defineProps({
   form: { type: Object, required: true },

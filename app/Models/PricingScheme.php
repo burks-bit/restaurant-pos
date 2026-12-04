@@ -13,7 +13,14 @@ class PricingScheme extends Model
         'name',
         'type',
         'description',
+        'effectivity_start',
+        'effectivity_end',
         'is_active',
+    ];
+
+    protected $casts = [
+        'effectivity_start' => 'datetime',
+        'effectivity_end' => 'datetime',
     ];
 
     public function headRules()

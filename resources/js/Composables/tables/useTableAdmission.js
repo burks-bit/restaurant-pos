@@ -2,6 +2,7 @@ import { computed, ref, watch } from 'vue'
 import { usePage, router } from '@inertiajs/vue3'
 import axios from 'axios'
 import useRolePrefix from '@/Composables/useRolePrefix'
+import { isPricingSchemeAvailable } from '@/utils/pricingScheme'
 
 export function useTableAdmission() {
   const page = usePage()
@@ -62,14 +63,20 @@ export function useTableAdmission() {
     )
   )
 
+  const availablePricingSchemes = computed(() =>
+    activePricingSchemes.value.filter(
+      scheme => isPricingSchemeAvailable(scheme)
+    )
+  )
+
   const selectedTable = ref(null)
 
   const defaultPricingSchemeId = computed(() => {
-    const regularScheme = activePricingSchemes.value.find(
+    const regularScheme = availablePricingSchemes.value.find(
       scheme => scheme.type === 'regular'
     )
 
-    return regularScheme?.id ?? activePricingSchemes.value[0]?.id ?? null
+    return regularScheme?.id ?? availablePricingSchemes.value[0]?.id ?? null
   })
 
   const form = ref({
@@ -410,6 +417,7 @@ export function useTableAdmission() {
     tableSearch,
     filteredTables,
     activePricingSchemes,
+    isPricingSchemeAvailable,
     selectedPricingScheme,
     activeHeadPrices,
     selectedTable,

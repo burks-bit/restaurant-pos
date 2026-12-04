@@ -330,9 +330,16 @@
                     </tr>
                 @endif
 
+                @if(($appliedFee ?? 0) > 0)
+                    <tr>
+                        <td class="label">Reservation Fee Applied</td>
+                        <td class="value">-₱{{ number_format($appliedFee, 2) }}</td>
+                    </tr>
+                @endif
+
                 <tr class="grand-total">
-                    <td class="label">TOTAL</td>
-                    <td class="value">₱{{ number_format($computedTotal, 2) }}</td>
+                    <td class="label">Amount Due</td>
+                    <td class="value">₱{{ number_format($amountDue ?? $computedTotal, 2) }}</td>
                 </tr>
             </table>
         </div>
@@ -353,9 +360,9 @@
                 <tbody>
                     @php
                         $validPayments = $order->payments->where('is_void', false);
-                        $totalPaid = $validPayments->sum(function ($payment) {
-                            return (float) $payment->amount;
-                        });
+                        $totalPaid = $validPayments
+                            ->filter(fn ($payment) => !($payment->paymentMethod?->is_refund))
+                            ->sum(fn ($payment) => (float) $payment->amount);
                     @endphp
 
                     @forelse($validPayments as $payment)
@@ -386,6 +393,12 @@
                     <td class="label">Total Paid</td>
                     <td class="value">₱{{ number_format((float) $totalPaid, 2) }}</td>
                 </tr>
+                @if(($refundAmount ?? 0) > 0)
+                    <tr>
+                        <td class="label">Refund (Cash)</td>
+                        <td class="value">₱{{ number_format($refundAmount, 2) }}</td>
+                    </tr>
+                @endif
                 <tr>
                     <td class="label">Change</td>
                     <td class="value">₱{{ number_format((float) ($order->change_amount ?? 0), 2) }}</td>
@@ -428,7 +441,7 @@
             @endif
             <tr>
                 <td><strong>TOTAL:</strong></td>
-                <td style="text-align:right;"><strong>₱{{ number_format($computedTotal, 2) }}</strong></td>
+                <td style="text-align:right;"><strong>₱{{ number_format($amountDue ?? $computedTotal, 2) }}</strong></td>
             </tr>
         </table>
 

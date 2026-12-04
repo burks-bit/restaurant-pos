@@ -28,6 +28,11 @@ class POSService
             })
             ->orderBy('ref_no')
             ->get();
+
+        $tableSessions->each(function ($session) {
+            $session->reservation_fee_available = $session->reservation?->feeAvailable() ?? 0;
+        });
+
         $payment_methods = PaymentMethod::where('is_active', 1)->get();
 
         $isDiscountAllowed = (int) Configuration::where('name', 'Discounts (SC/PWD)')

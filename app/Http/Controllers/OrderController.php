@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Services\OrderService;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
@@ -43,6 +44,8 @@ class OrderController extends Controller
     {
         try {
             return $this->orderService->store($request);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::error('OrderController@store failed: ' . $e->getMessage());
             return response()->json([

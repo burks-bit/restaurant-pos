@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\Rule;
 use Carbon\Carbon;
 
 class OrderService
@@ -146,8 +147,15 @@ class OrderService
             'table_session_id' => 'required|exists:table_sessions,id',
             'heads' => 'nullable|array',
 
-            'payments' => 'required|array|min:1',
-            'payments.*.payment_method_id' => 'required|exists:payment_methods,id',
+            'payments' => 'nullable|array',
+            'payments.*.payment_method_id' => [
+                'required',
+                Rule::exists('payment_methods', 'id')->where(function ($query) {
+                    $query->where('is_active', true)
+                        ->where('is_refund', false)
+                        ->where('code', '!=', 'reservation_fee');
+                }),
+            ],
             'payments.*.amount' => 'required|numeric|min:0.01',
             'payments.*.reference_no' => 'nullable|string|max:255',
             'payments.*.remarks' => 'nullable|string|max:255',
@@ -172,6 +180,7 @@ class OrderService
             $tableSession = TableSession::with([
                     'headCounts.headRule',
                     'package',
+                    'reservation',
                     'addons' => function ($query) {
                         $query->where('is_billed', false)
                             ->where('is_void', 0);
@@ -244,13 +253,20 @@ class OrderService
                 $totalDiscount = $seniorDiscount;
             }
 
-            $reservationFee   = (float) ($request->reservation_fee_used ?? 0);
-            $total            = max($subtotal - $totalDiscount - $reservationFee, 0);
+            $billBeforeFee = max($subtotal - $totalDiscount, 0);
+            $feeCollected  = $tableSession->reservation?->feeAvailable() ?? 0;
+            $appliedFee    = min($feeCollected, $billBeforeFee);
+            $refundAmount  = max($feeCollected - $billBeforeFee, 0);
+            $total         = max($billBeforeFee - $feeCollected, 0);
 
             $payments = collect($request->payments ?? []);
 
-            if ($payments->isEmpty()) {
+            if ($total > 0 && $payments->isEmpty()) {
                 throw new \Exception('At least one payment method is required.');
+            }
+
+            if ($total <= 0) {
+                $payments = collect();
             }
 
             $paymentMethodIds = $payments->pluck('payment_method_id')->filter()->unique()->values();
@@ -334,7 +350,7 @@ class OrderService
                 'subtotal' => $subtotal,
                 'total_discount' => $totalDiscount,
                 'total' => $total,
-                'reservation_fee_used' => $request->reservation_fee_used ?? 0,
+                'reservation_fee_used' => $appliedFee,
 
                 'shift_id' => $request->shift_id ?? ($current_shift ? $current_shift->id : null),
 
@@ -355,7 +371,7 @@ class OrderService
                         ? ($request->approving_manager['id'] ?? null)
                         : $request->approving_manager)
                     : null,
-                'reservation_id' => $request->reservation_id ?? null,
+                'reservation_id' => $tableSession->reservation?->id ?? $request->reservation_id,
                 'package_id' => $isPackage ? $tableSession->package_id : null,
                 'package_name' => $isPackage ? $tableSession->package_name : null,
                 'package_pax' => $isPackage ? $tableSession->package_pax : null,
@@ -399,19 +415,33 @@ class OrderService
             }
 
 
-            if (($request->reservation_fee_used ?? 0) > 0) {
+            if ($appliedFee > 0) {
                 $reservationFeeMethod = PaymentMethod::where('code', 'reservation_fee')->first();
 
                 if ($reservationFeeMethod) {
                     OrderPayment::create([
                         'order_id'          => $order->id,
                         'payment_method_id' => $reservationFeeMethod->id,
-                        'amount'            => $request->reservation_fee_used,
-                        'amount_tendered'   => $request->reservation_fee_used,
+                        'amount'            => $appliedFee,
+                        'amount_tendered'   => $appliedFee,
                         'remarks'           => 'Reservation fee applied',
                         'received_by'       => auth()->id(),
                     ]);
                 }
+            }
+
+            if ($refundAmount > 0) {
+                $refundMethod = PaymentMethod::where('code', 'refund')->firstOrFail();
+
+                OrderPayment::create([
+                    'order_id'          => $order->id,
+                    'payment_method_id' => $refundMethod->id,
+                    'amount'            => -$refundAmount,
+                    'amount_tendered'   => -$refundAmount,
+                    'remarks'           => 'Reservation fee refund',
+                    'received_by'       => auth()->id(),
+                    'is_void'           => false,
+                ]);
             }
 
             $voucher = null;
@@ -1546,6 +1576,13 @@ class OrderService
             + $additionalPaxAmount + $timeExtensionAmount;
         $computedTotal = max($computedSubtotal - $discount, 0);
 
+        $appliedFee = max(0, (float) ($order->reservation_fee_used ?? 0));
+        $amountDue = max($computedTotal - $appliedFee, 0);
+        $refundAmount = abs((float) $order->payments
+            ->where('is_void', false)
+            ->filter(fn ($p) => (bool) ($p->paymentMethod?->is_refund))
+            ->sum(fn ($p) => (float) $p->amount));
+
         $html = view('receipts.receipt', compact(
             'order',
             'branch',
@@ -1558,7 +1595,10 @@ class OrderService
             'timeExtensionAmount',
             'computedSubtotal',
             'computedTotal',
-            'discount'
+            'discount',
+            'appliedFee',
+            'amountDue',
+            'refundAmount'
         ))->render();
 
         $mpdf = new \Mpdf\Mpdf([
@@ -1571,7 +1611,9 @@ class OrderService
 
         $mpdf->WriteHTML($html);
 
-        return $mpdf->Output("Receipt-{$order->order_no}.pdf", 'I');
+        return response($mpdf->Output("Receipt-{$order->order_no}.pdf", 'S'), 200, [
+            'Content-Type' => 'application/pdf',
+        ]);
     }
 
     public function verifyManagerPassword(Request $request)

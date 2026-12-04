@@ -18,6 +18,8 @@ export function useHeadPricingRulesIndex() {
     name: '',
     type: 'regular',
     description: '',
+    effectivity_start: '',
+    effectivity_end: '',
     is_active: 1,
   })
 
@@ -26,6 +28,8 @@ export function useHeadPricingRulesIndex() {
     name: '',
     type: 'regular',
     description: '',
+    effectivity_start: '',
+    effectivity_end: '',
     is_active: 1,
   })
 
@@ -92,6 +96,8 @@ export function useHeadPricingRulesIndex() {
       name: '',
       type: 'regular',
       description: '',
+      effectivity_start: '',
+      effectivity_end: '',
       is_active: 1,
     }
   }
@@ -102,6 +108,8 @@ export function useHeadPricingRulesIndex() {
       name: '',
       type: 'regular',
       description: '',
+      effectivity_start: '',
+      effectivity_end: '',
       is_active: 1,
     }
   }
@@ -160,6 +168,8 @@ export function useHeadPricingRulesIndex() {
       name: scheme.name ?? '',
       type: scheme.type ?? 'regular',
       description: scheme.description ?? '',
+      effectivity_start: scheme.effectivity_start ?? '',
+      effectivity_end: scheme.effectivity_end ?? '',
       is_active: Number(scheme.is_active ?? 1),
     }
 
@@ -248,6 +258,22 @@ export function useHeadPricingRulesIndex() {
     return Number(value ?? 0).toFixed(2)
   }
 
+  const formatEffectivity = (value) => {
+    if (!value) return ''
+
+    const date = new Date(value)
+
+    if (Number.isNaN(date.getTime())) return value
+
+    return date.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: 'numeric',
+      minute: '2-digit',
+    })
+  }
+
   const getRuleConditionText = (rule) => {
     const parts = []
 
@@ -295,6 +321,7 @@ export function useHeadPricingRulesIndex() {
     deleteRule,
 
     formatAmount,
+    formatEffectivity,
     getRuleConditionText,
   }
 }

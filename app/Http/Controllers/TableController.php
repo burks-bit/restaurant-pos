@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use App\Models\Table;
+use App\Models\TableSession;
 use App\Services\TableService;
 use Illuminate\Support\Facades\Log;
 
@@ -139,6 +140,22 @@ class TableController extends Controller
             return response()->json([
                 'message' => 'Failed to fetch open sessions.'
             ], 500);
+        }
+    }
+
+    public function updateSessionHeads(Request $request, TableSession $tableSession)
+    {
+        $request->validate([
+            'heads' => 'required|array|min:1',
+            'heads.*.id' => 'required|integer',
+            'heads.*.qty' => 'required|integer|min:0',
+        ]);
+
+        try {
+            return $this->tableService->updateSessionHeads($request, $tableSession);
+        } catch (\Throwable $e) {
+            Log::error('TableController@updateSessionHeads failed: ' . $e->getMessage());
+            return response()->json(['message' => $e->getMessage()], 422);
         }
     }
 }
