@@ -615,11 +615,6 @@ class TableService
                             'cashier_id'   => null,
                             'total_amount' => 0,
                         ]);
-                    } else {
-                        $session->update([
-                            'pax' => $pax,
-                        ]);
-                        $session->refresh();
                     }
 
                     return [
@@ -743,7 +738,7 @@ class TableService
 
     public function getOpenSessions()
     {
-        $table_sessions = TableSession::with(['table', 'headCounts.headRule', 'addons', 'order','reservation'])
+        $table_sessions = TableSession::with(['table', 'pricingScheme', 'headCounts.headRule', 'addons', 'order','reservation'])
             ->where('status', 'open')
             ->whereNull('cashier_id')
             ->where(function ($q) {
@@ -759,9 +754,13 @@ class TableService
         return response()->json(['table_sessions' => $table_sessions]);
     }
 
-    public function updateSessionHeads(Request $request, TableSession $tableSession)
-    {
-        return DB::transaction(function () use ($request, $tableSession) {
+    public function updateSessionHeads(
+        Request $request,
+        TableSession $tableSession,
+        User $approver,
+        string $approvedAt
+    ) {
+        return DB::transaction(function () use ($request, $tableSession, $approver, $approvedAt) {
             $session = TableSession::with('headCounts')
                 ->lockForUpdate()
                 ->findOrFail($tableSession->id);
@@ -775,12 +774,42 @@ class TableService
             }
 
             $heads = $session->headCounts->keyBy('id');
-            $submitted = collect($request->heads)->keyBy(fn ($row) => (int) $row['id']);
+            $submitted = collect($request->heads);
+            $submittedById = $submitted
+                ->filter(fn ($row) => !empty($row['id']))
+                ->keyBy(fn ($row) => (int) $row['id']);
+            $submittedNew = $submitted
+                ->filter(fn ($row) => empty($row['id']))
+                ->keyBy(fn ($row) => (int) ($row['head_pricing_rule_id'] ?? 0));
 
-            if ($submitted->keys()->sort()->values()->all() !== $heads->keys()->sort()->values()->all()) {
+            if ($submittedById->keys()->sort()->values()->all() !== $heads->keys()->sort()->values()->all()) {
                 return response()->json([
                     'message' => 'Submit every head row for this session, and only rows that belong to it.',
                 ], 422);
+            }
+
+            if ($submittedNew->contains(fn ($row) => empty($row['head_pricing_rule_id']))) {
+                return response()->json(['message' => 'Invalid pricing rule.'], 422);
+            }
+
+            $newRules = HeadPricingRule::whereIn('id', $submittedNew->keys())->get()->keyBy('id');
+
+            if ($newRules->count() !== $submittedNew->count()) {
+                return response()->json(['message' => 'Invalid pricing rule.'], 422);
+            }
+
+            $existingRuleIds = $heads->pluck('head_pricing_rule_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            foreach ($newRules as $ruleId => $rule) {
+                if (in_array((int) $ruleId, $existingRuleIds, true)) {
+                    return response()->json(['message' => 'Pricing rule already exists for this session.'], 422);
+                }
+
+                if ($session->pricing_scheme_id && (int) $rule->pricing_scheme_id !== (int) $session->pricing_scheme_id) {
+                    return response()->json(['message' => 'Pricing rule does not belong to this session.'], 422);
+                }
             }
 
             $updates = [];
@@ -788,10 +817,30 @@ class TableService
             $pax = 0;
 
             foreach ($heads as $id => $head) {
-                $qty = max(0, (int) $submitted[$id]['qty']);
+                $qty = max(0, (int) $submittedById[$id]['qty']);
                 $subtotal = round($qty * (float) $head->price_snapshot, 2);
 
                 $updates[$id] = ['qty' => $qty, 'subtotal' => $subtotal];
+                $pax += $qty;
+                $total += $subtotal;
+            }
+
+            foreach ($newRules as $ruleId => $rule) {
+                $qty = max(0, (int) $submittedNew[$ruleId]['qty']);
+
+                if ($qty < 1) {
+                    continue;
+                }
+
+                $subtotal = round($qty * (float) $rule->price, 2);
+
+                $session->headCounts()->create([
+                    'head_pricing_rule_id' => $rule->id,
+                    'qty' => $qty,
+                    'price_snapshot' => $rule->price,
+                    'subtotal' => $subtotal,
+                ]);
+
                 $pax += $qty;
                 $total += $subtotal;
             }
@@ -807,10 +856,13 @@ class TableService
             $session->update([
                 'pax' => $pax,
                 'total_amount' => round($total, 2),
+                'pax_approved_by' => $approver->id,
+                'pax_approved_by_name' => $approver->name,
+                'pax_approved_at' => Carbon::parse($approvedAt)->setTimezone(config('app.timezone')),
             ]);
 
             $fresh = $session->fresh([
-                'table', 'headCounts.headRule', 'addons', 'reservation',
+                'table', 'pricingScheme', 'headCounts.headRule', 'addons', 'reservation',
             ]);
 
             $fresh->reservation_fee_available = $fresh->reservation?->feeAvailable() ?? 0;

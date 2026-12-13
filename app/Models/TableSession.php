@@ -28,12 +28,16 @@ class TableSession extends Model
         'remarks',
         'customer_name',
         'contact_number',
-        'is_shared'
+        'is_shared',
+        'pax_approved_by',
+        'pax_approved_by_name',
+        'pax_approved_at',
     ];
 
     protected $casts = [
         'package_price' => 'float',
         'package_pax' => 'integer',
+        'pax_approved_at' => 'datetime',
     ];
 
     /*
@@ -46,6 +50,11 @@ class TableSession extends Model
     public function table()
     {
         return $this->belongsTo(Table::class);
+    }
+
+    public function pricingScheme()
+    {
+        return $this->belongsTo(PricingScheme::class);
     }
 
     public function headCounts()
@@ -69,6 +78,11 @@ class TableSession extends Model
     public function cashier()
     {
         return $this->belongsTo(User::class, 'cashier_id');
+    }
+
+    public function paxApprover()
+    {
+        return $this->belongsTo(User::class, 'pax_approved_by');
     }
 
     public function reservation()

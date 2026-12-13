@@ -48,11 +48,16 @@ class User extends Authenticatable
         ];
     }
 
+    protected $attributes = [
+        'is_edit_pax_pos' => false,
+    ];
+
     protected $fillable = [
         'name',
         'email',
         'password',
         'role',
+        'is_edit_pax_pos',
         'employee_id',
         'branch_id',
         'void_rsvp',
@@ -69,6 +74,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
             'role' => 'integer',
+            'is_edit_pax_pos' => 'boolean',
         ];
     }
 

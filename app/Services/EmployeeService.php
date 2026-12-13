@@ -191,6 +191,11 @@ class EmployeeService
                 return redirect()->back()->with('error', 'Invalid access role.');
             }
 
+            if ($accessValue === User::ROLE_ADMIN && !auth()->user()?->isAdmin()) {
+                DB::rollBack();
+                return redirect()->back()->with('error', 'Unauthorized.');
+            }
+
             $roleConstant = $accessValue;
             $positionName = $roles[$accessValue];
 
@@ -243,6 +248,10 @@ class EmployeeService
 
         if (!array_key_exists($roleConstant, $roles)) {
             return redirect()->back()->with('error', 'Invalid access role.');
+        }
+
+        if ($roleConstant === User::ROLE_ADMIN && !auth()->user()?->isAdmin()) {
+            return redirect()->back()->with('error', 'Unauthorized.');
         }
 
         $employee = Employee::with('employmentDetails')->findOrFail($id);

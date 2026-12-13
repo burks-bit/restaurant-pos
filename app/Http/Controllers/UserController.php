@@ -12,9 +12,16 @@ use Inertia\Inertia;
 
 class UserController extends Controller
 {
+    private function authorizeAdmin(): void
+    {
+        abort_unless(auth()->user()?->isAdmin(), 403, 'Unauthorized');
+    }
+
     // Display all users
     public function index()
     {
+        $this->authorizeAdmin();
+
         return Inertia::render('Users/Index', [
             'users' => User::all(),
             'app_routes' => AppRoute::all(),
@@ -25,16 +32,22 @@ class UserController extends Controller
     // Store new user
     public function store(Request $request)
     {
-        $request->validate([
+        $this->authorizeAdmin();
+
+        $validated = $request->validate([
             'name'     => 'required|string|max:255',
             'email'    => 'required|email|unique:users,email',
             'password' => 'required|string|min:6',
+            'role'     => ['required', 'integer', 'in:' . implode(',', array_keys(User::roles()))],
+            'is_edit_pax_pos' => 'sometimes|boolean',
         ]);
 
         User::create([
-            'name'     => $request->name,
-            'email'    => $request->email,
-            'password' => Hash::make($request->password),
+            'name'     => $validated['name'],
+            'email'    => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role'     => $validated['role'],
+            'is_edit_pax_pos' => $request->boolean('is_edit_pax_pos'),
         ]);
 
         return redirect()->back()->with('success', 'User created successfully.');
@@ -43,6 +56,8 @@ class UserController extends Controller
     // Update existing user
     public function update(Request $request, string $id)
     {
+        $this->authorizeAdmin();
+
         Log::info('update');
         Log::info($request->all());
 
@@ -51,15 +66,17 @@ class UserController extends Controller
         $validated = $request->validate([
             'name' => 'required|string|max:255',
             'email' => "required|email|unique:users,email,{$id}",
-            'role' => 'required|in:0,1,2,3,4,5,6,7,8',
+            'role' => ['required', 'integer', 'in:' . implode(',', array_keys(User::roles()))],
             'password' => 'nullable|string|min:6',
             'route_ids' => 'nullable|array',
             'route_ids.*' => 'integer|exists:app_routes,id',
+            'is_edit_pax_pos' => 'sometimes|boolean',
         ]);
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->role = $validated['role'];
+        $user->is_edit_pax_pos = $request->boolean('is_edit_pax_pos');
 
         if (!empty($validated['password'])) {
             $user->password = bcrypt($validated['password']);
@@ -115,6 +132,8 @@ class UserController extends Controller
     // Delete user
     public function destroy(string $id)
     {
+        $this->authorizeAdmin();
+
         $user = User::findOrFail($id);
         $user->delete();
 

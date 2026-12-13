@@ -3,12 +3,14 @@
     <div class="relative p-4 max-h-screen font-poppins">
 
       <!-- LOADER -->
-      <div v-if="isLoading" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]">
-        <div class="bg-white p-8 rounded-xl shadow-xl flex flex-col items-center">
-          <div class="w-12 h-12 border-4 border-gray-800 border-t-transparent rounded-full animate-spin mb-4"></div>
-          <p class="text-lg font-semibold text-gray-700">Processing Order...</p>
+      <Transition name="pos-modal">
+        <div v-if="isLoading" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[9999]">
+          <div class="bg-white p-8 rounded-xl shadow-xl flex flex-col items-center">
+            <div class="w-12 h-12 border-4 border-gray-800 border-t-transparent rounded-full animate-spin mb-4"></div>
+            <p class="text-lg font-semibold text-gray-700">Processing Order...</p>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- HEADER -->
       <div class="flex flex-col md:flex-row items-center justify-between mb-6 gap-3">
@@ -103,10 +105,16 @@
             </div>
 
             <!-- BASE DINE-IN DETAILS -->
-            <div class="border rounded-xl p-4">
-              <div class="flex items-center justify-between mb-4">
-                <h3 class="font-semibold text-gray-800 text-lg">Base Dine-in Details</h3>
-                <span class="text-xs bg-blue-100 text-blue-600 px-3 py-1 rounded-full">
+            <div class="border rounded-xl p-3">
+              <div class="flex items-start justify-between gap-3 mb-2">
+                <div>
+                  <h3 class="font-semibold text-gray-800">Base Dine-in Details</h3>
+                  <p class="text-xs text-gray-500">
+                    Pricing Scheme:
+                    <span class="font-medium text-gray-700">{{ cart[0]?.pricing_scheme?.name ?? '-' }}</span>
+                  </p>
+                </div>
+                <span class="text-[11px] bg-blue-100 text-blue-600 px-2 py-0.5 rounded-full whitespace-nowrap">
                   Frontdoor Posted
                 </span>
               </div>
@@ -130,35 +138,32 @@
                 </div>
               </div>
 
-              <div v-else-if="cart[0].head_counts?.length === 0" class="text-sm text-gray-500">
+              <div v-else-if="baseHeadRules.length === 0" class="text-sm text-gray-500">
                 No base dine-in details found.
               </div>
 
-              <div v-else class="space-y-3">
+              <div v-else class="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200">
                 <div
-                  v-for="head in cart[0].head_counts"
-                  :key="head.id"
-                  class="border rounded-lg p-3 bg-white"
+                  v-for="head in baseHeadRules"
+                  :key="head.id ?? `rule-${head.head_pricing_rule_id}`"
+                  class="flex items-center justify-between gap-3 px-3 py-1.5 text-sm"
                 >
-                  <div class="flex justify-between items-start">
-                    <div>
-                      <p class="font-medium text-gray-800">{{ head.head_rule?.label }}</p>
-                      <div class="flex items-center gap-2">
-                        <span class="text-sm text-gray-500">₱{{ Number(head.price_snapshot).toFixed(2) }}</span>
-                        <span class="text-sm font-medium text-gray-700">×{{ head.qty }}</span>
-                      </div>
-                    </div>
-
-                    <div class="font-semibold text-gray-800">
-                      ₱{{ Number(head.subtotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
-                    </div>
+                  <div class="min-w-0">
+                    <p class="truncate font-medium text-gray-800">{{ head.label }}</p>
+                    <p class="text-xs text-gray-500">
+                      &#8369;{{ Number(head.price_snapshot).toFixed(2) }} x {{ head.qty }}
+                    </p>
                   </div>
+
+                  <span class="whitespace-nowrap font-semibold text-gray-800">
+                    &#8369;{{ Number(head.subtotal).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}
+                  </span>
                 </div>
               </div>
 
-              <div class="border-t mt-4 pt-4 flex justify-between text-lg font-bold text-gray-900">
+              <div class="mt-3 flex items-center justify-between rounded-lg bg-blue-50 px-3 py-3 text-lg font-bold text-gray-900">
                 <span>Base Dine-in Total</span>
-                <span class="text-blue-600">₱{{ baseSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
+                <span class="text-blue-600">&#8369;{{ baseSubtotal.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) }}</span>
               </div>
             </div>
           </div>
@@ -169,7 +174,8 @@
           <div class="flex flex-wrap items-center gap-2 mb-4">
             <h2 class="text-xl font-semibold">Add-ons / Leftovers / Checkout</h2>
 
-            <div v-if="cart.length > 0" class="flex flex-wrap items-center gap-2">
+            <div v-if="cart.length > 0" class="ml-auto flex flex-wrap items-center gap-2">
+              <!--
               <button
                 @click="openAddonModal"
                 class="inline-flex items-center rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
@@ -182,6 +188,14 @@
                 class="inline-flex items-center rounded bg-orange-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-orange-700"
               >
                 <i class="fa fa-cutlery mr-1"></i>Post Leftover
+              </button>
+              -->
+
+              <button
+                @click="openVoucherModal"
+                class="inline-flex items-center rounded bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-700"
+              >
+                <i class="fa fa-ticket mr-1"></i>Apply Voucher
               </button>
             </div>
           </div>
@@ -198,7 +212,7 @@
                 <h3 class="font-semibold text-gray-800 text-lg">Add-ons</h3>
                 <button
                   @click="openAddonModal"
-                  class="text-sm bg-blue-100 text-blue-700 px-3 py-1 rounded hover:bg-blue-200"
+                  class="inline-flex items-center rounded bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
                 >
                   + Add
                 </button>
@@ -274,7 +288,7 @@
                 <h3 class="font-semibold text-gray-800 text-lg">Leftover Charges</h3>
                 <button
                   @click="openLeftoverModal"
-                  class="text-sm bg-orange-100 text-orange-700 px-3 py-1 rounded hover:bg-orange-200"
+                  class="inline-flex items-center rounded bg-orange-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-orange-700"
                 >
                   + Post
                 </button>
@@ -378,27 +392,6 @@
                 </div>
               </div>
 
-              <div class="mb-4">
-                <div class="flex gap-2">
-                  <input
-                    v-model="voucherCode"
-                    class="flex-1 border rounded px-3 py-2 bg-white"
-                    placeholder="Voucher Code"
-                    :disabled="isSeniorOrPWD"
-                  >
-                  <button
-                    @click="applyVoucher"
-                    :disabled="isSeniorOrPWD"
-                    class="bg-gray-800 text-white px-3 py-2 rounded"
-                  >
-                    Apply
-                    <span class="fa fa-arrow-circle-right ml-1"></span>
-                  </button>
-                </div>
-                <p v-if="voucherError" class="text-red-600 text-sm mt-1">{{ voucherError }}</p>
-                <p v-if="voucherSuccess" class="text-green-600 text-sm mt-1">{{ voucherSuccess }}</p>
-              </div>
-
               <div class="space-y-2 mb-4">
                 <div class="flex justify-between">
                   <span>Base Dine-in</span>
@@ -476,28 +469,30 @@
                     </button>
                   </div>
 
-                  <select
-                    v-model="line.payment_method_id"
-                    class="w-full border rounded px-3 py-2 bg-white"
-                  >
-                    <option value="" disabled>Select payment method</option>
-                    <option
-                      v-for="method in activePaymentMethods"
-                      :key="method.id"
-                      :value="method.id"
+                  <div class="grid grid-cols-2 gap-3">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      v-model="line.amount"
+                      class="w-full border rounded px-3 py-2 bg-white"
+                      placeholder="Amount"
                     >
-                      {{ method.name }}
-                    </option>
-                  </select>
 
-                  <input
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    v-model="line.amount"
-                    class="w-full border rounded px-3 py-2 bg-white"
-                    placeholder="Amount"
-                  >
+                    <select
+                      v-model="line.payment_method_id"
+                      class="w-full border rounded px-3 py-2 bg-white"
+                    >
+                      <option value="" disabled>Select payment method</option>
+                      <option
+                        v-for="method in activePaymentMethods"
+                        :key="method.id"
+                        :value="method.id"
+                      >
+                        {{ method.name }}
+                      </option>
+                    </select>
+                  </div>
 
                   <input
                     v-if="lineRequiresReference(line)"
@@ -559,12 +554,13 @@
       </div>
 
       <!-- EDIT PAX MODAL -->
-      <div
-        v-if="showPaxModal"
-        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-      >
-        <div class="bg-white rounded-lg w-full max-w-md p-6">
-          <div class="flex justify-between items-center mb-4">
+      <Transition name="pos-modal">
+        <div
+          v-if="showPaxModal"
+          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+        >
+          <div class="bg-white rounded-lg w-full max-w-md p-6">
+          <div class="flex justify-between items-center mb-1">
             <h2 class="text-xl font-semibold">Edit Pax</h2>
             <button
               type="button"
@@ -576,10 +572,15 @@
             </button>
           </div>
 
+          <p class="text-sm text-gray-500 mb-4">
+            Pricing Scheme:
+            <span class="font-medium text-gray-700">{{ cart[0]?.pricing_scheme?.name ?? '-' }}</span>
+          </p>
+
           <div class="space-y-3">
             <div
               v-for="head in paxDraft"
-              :key="head.id"
+              :key="head.id ?? `rule-${head.head_pricing_rule_id}`"
               class="border rounded-lg p-3"
             >
               <div class="flex justify-between items-start gap-3">
@@ -638,27 +639,134 @@
               <span v-else>Update Pax</span>
             </button>
           </div>
-        </div>
-      </div>
-
-      <!-- PRINT RECEIPT MODAL -->
-      <div v-if="showPrintModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-        <div class="bg-white rounded-lg w-full max-w-md p-6">
-          <h2 class="text-xl font-semibold mb-4">Order Successfully Placed 🎉</h2>
-          <p class="mb-4">Order No: <strong>{{ lastOrderNo }}</strong></p>
-          <div class="flex justify-end gap-2">
-            <button class="px-4 py-2 bg-gray-300 rounded" @click="showPrintModal = false">Close</button>
-            <button class="px-4 py-2 bg-blue-600 text-white rounded" @click="printReceipt">Print Receipt</button>
           </div>
         </div>
-      </div>
+      </Transition>
+
+      <!-- EDIT PAX APPROVAL MODAL -->
+      <Transition name="pos-modal">
+        <div
+          v-if="showEditPaxApprovalModal"
+          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-[60] p-4"
+        >
+          <div class="bg-white rounded-lg w-full max-w-md p-6">
+          <div class="flex justify-between items-center mb-2">
+            <h2 class="text-xl font-semibold">Approve Edit Pax</h2>
+            <button
+              type="button"
+              class="text-gray-500 hover:text-black"
+              :disabled="isVerifyingEditPaxPassword"
+              @click="closeEditPaxApprovalModal"
+            >
+              <i class="fa fa-times" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <p class="text-sm text-gray-500 mb-1">
+            Select a team leader or senior account to approve this pax edit.
+          </p>
+
+          <p class="text-sm text-gray-500 mb-4">
+            Pricing Scheme:
+            <span class="font-medium text-gray-700">{{ cart[0]?.pricing_scheme?.name ?? '-' }}</span>
+          </p>
+
+          <div v-if="isLoadingEditPaxUsers" class="text-sm text-gray-500 py-4 text-center">
+            <i class="fa fa-spinner fa-spin mr-1" aria-hidden="true"></i>Loading approvers...
+          </div>
+
+          <p
+            v-else-if="editPaxLoadError"
+            class="text-sm text-red-600 border rounded p-4 text-center"
+          >
+            {{ editPaxLoadError }}
+          </p>
+
+          <p
+            v-else-if="!editPaxUsers.length"
+            class="text-sm text-gray-500 border rounded p-4 text-center"
+          >
+            No accounts are allowed to approve pax edits.
+          </p>
+
+          <div v-else class="border rounded divide-y max-h-64 overflow-y-auto">
+            <div
+              v-for="user in editPaxUsers"
+              :key="user.id"
+              class="p-3 cursor-pointer hover:bg-gray-50"
+              :class="{ 'bg-blue-50': selectedEditPaxApprover?.id === user.id }"
+              @click="handleSelectEditPaxApprover(user)"
+            >
+              <div class="flex items-center justify-between gap-3">
+                <span class="font-medium text-gray-800">{{ user.name }}</span>
+                <!-- <span class="text-xs text-gray-500">{{ user.role_label }}</span> -->
+              </div>
+
+              <div v-if="selectedEditPaxApprover?.id === user.id" class="mt-3">
+                <input
+                  ref="editPaxPasswordInput"
+                  type="password"
+                  v-model="editPaxApprovalPassword"
+                  class="w-full border rounded px-3 py-2"
+                  placeholder="Enter Password"
+                  autofocus
+                  :disabled="isVerifyingEditPaxPassword"
+                  @click.stop
+                  @keyup.enter="verifyEditPaxApproval"
+                >
+                <p v-if="editPaxApprovalError" class="text-red-600 text-sm mt-1">
+                  {{ editPaxApprovalError }}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 mt-4">
+            <button
+              type="button"
+              class="px-4 py-2 bg-gray-300 rounded disabled:opacity-50"
+              :disabled="isVerifyingEditPaxPassword"
+              @click="closeEditPaxApprovalModal"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50"
+              :disabled="!selectedEditPaxApprover || !editPaxApprovalPassword || isVerifyingEditPaxPassword"
+              @click="verifyEditPaxApproval"
+            >
+              <span v-if="isVerifyingEditPaxPassword">
+                <i class="fa fa-spinner fa-spin mr-1" aria-hidden="true"></i>Verifying...
+              </span>
+              <span v-else>Approve</span>
+            </button>
+          </div>
+          </div>
+        </div>
+      </Transition>
+
+      <!-- PRINT RECEIPT MODAL -->
+      <Transition name="pos-modal">
+        <div v-if="showPrintModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div class="bg-white rounded-lg w-full max-w-md p-6">
+            <h2 class="text-xl font-semibold mb-4">Order Successfully Placed 🎉</h2>
+            <p class="mb-4">Order No: <strong>{{ lastOrderNo }}</strong></p>
+            <div class="flex justify-end gap-2">
+              <button class="px-4 py-2 bg-gray-300 rounded" @click="showPrintModal = false">Close</button>
+              <button class="px-4 py-2 bg-blue-600 text-white rounded" @click="printReceipt">Print Receipt</button>
+            </div>
+          </div>
+        </div>
+      </Transition>
 
       <!-- MANAGER MODAL -->
-      <div
-        v-if="showManagerDiscountModal"
-        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
-      >
-        <div class="bg-white rounded-lg w-full max-w-md p-6">
+      <Transition name="pos-modal">
+        <div
+          v-if="showManagerDiscountModal"
+          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50"
+        >
+          <div class="bg-white rounded-lg w-full max-w-md p-6">
           <h2 class="text-xl font-semibold mb-4">Manager Approval</h2>
 
           <div
@@ -668,19 +776,20 @@
           >
             <div
               class="p-2 cursor-pointer hover:bg-gray-100"
-              @click="selectedManager = manager"
+              @click="handleSelectManager(manager)"
             >
               {{ manager.name }}
             </div>
 
             <div v-if="selectedManager?.id === manager.id" class="p-3 bg-gray-50">
               <input
+                ref="managerPasswordInput"
                 type="password"
                 v-model="managerPassword"
                 class="w-full border rounded px-3 py-2"
                 placeholder="Enter Password"
               >
-              <p v-if="passwordError" class="text-red-600 text-sm mt-1">
+              <p v-show="passwordError" class="text-red-600 text-sm mt-1">
                 {{ passwordError }}
               </p>
             </div>
@@ -688,6 +797,7 @@
 
           <div class="flex justify-end gap-2 mt-4">
             <button
+              type="button"
               @click="closeManagerModal"
               class="px-4 py-2 bg-gray-300 rounded"
             >
@@ -695,18 +805,23 @@
             </button>
 
             <button
-              @click="useManagerAccount"
-              class="px-4 py-2 bg-blue-600 text-white rounded"
+              type="button"
+              @click="handleUseManagerAccount"
+              :disabled="isApprovingManager"
+              class="inline-flex items-center px-4 py-2 bg-blue-600 text-white rounded disabled:opacity-50"
             >
-              Approve
+              <i v-show="isApprovingManager" class="fa fa-spinner fa-spin mr-1"></i>
+              {{ isApprovingManager ? 'Approving...' : 'Approve' }}
             </button>
           </div>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- SELECT TABLE MODAL -->
-      <div v-if="showSelectTableModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-lg w-full max-w-2xl p-6 max-h-[85vh] overflow-y-auto">
+      <Transition name="pos-modal">
+        <div v-if="showSelectTableModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-lg w-full max-w-2xl p-6 max-h-[85vh] overflow-y-auto">
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Select Table Session</h2>
             <button @click="showSelectTableModal = false" class="text-gray-500 hover:text-black">
@@ -752,12 +867,14 @@
               </div>
             </div>
           </div>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- REVISED ADD-ON MODAL -->
-      <div v-if="showAddonModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-lg w-full max-w-5xl p-6 max-h-[90vh] overflow-hidden flex flex-col">
+      <Transition name="pos-modal">
+        <div v-if="showAddonModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-lg w-full max-w-5xl p-6 max-h-[90vh] overflow-hidden flex flex-col">
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Select Add-ons</h2>
             <button @click="closeAddonModal" class="text-gray-500 hover:text-black">
@@ -857,12 +974,66 @@
               </button>
             </div>
           </div>
+          </div>
         </div>
-      </div>
+      </Transition>
+
+      <!-- VOUCHER MODAL -->
+      <Transition name="pos-modal">
+        <div v-if="showVoucherModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-lg w-full max-w-md">
+          <div class="flex justify-between items-center border-b px-4 py-3">
+            <h2 class="text-xl font-semibold">Apply Voucher</h2>
+            <button @click="closeVoucherModal" class="text-gray-500 hover:text-black">
+              <i class="fa fa-times"></i>
+            </button>
+          </div>
+
+          <div class="p-4 space-y-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-1">Voucher Code</label>
+              <input
+                v-model="voucherCode"
+                class="w-full border rounded px-3 py-2 bg-white"
+                placeholder="Enter voucher control no."
+                :disabled="isSeniorOrPWD"
+                @keyup.enter="handleApplyVoucher"
+              >
+            </div>
+
+            <p v-if="isSeniorOrPWD" class="text-xs text-amber-600">
+              Voucher cannot be applied while SC/PWD discount is active.
+            </p>
+            <p
+              v-show="voucherError || voucherSuccess"
+              :class="voucherError ? 'text-red-600' : 'text-green-600'"
+              class="text-sm"
+            >
+              {{ voucherError || voucherSuccess }}
+            </p>
+          </div>
+
+          <div class="flex justify-end gap-2 border-t px-4 py-3">
+            <button @click="closeVoucherModal" class="px-4 py-2 bg-gray-300 rounded">
+              Cancel
+            </button>
+            <button
+              @click="handleApplyVoucher"
+              :disabled="isSeniorOrPWD || !voucherCode.trim() || isApplyingVoucher"
+              class="inline-flex items-center px-4 py-2 bg-gray-800 text-white rounded disabled:opacity-50"
+            >
+              <i v-show="isApplyingVoucher" class="fa fa-spinner fa-spin mr-1"></i>
+              {{ isApplyingVoucher ? 'Applying...' : 'Apply Voucher' }}
+            </button>
+          </div>
+          </div>
+        </div>
+      </Transition>
 
       <!-- LEFTOVER MODAL -->
-      <div v-if="showLeftoverModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div class="bg-white rounded-lg w-full max-w-lg p-6">
+      <Transition name="pos-modal">
+        <div v-if="showLeftoverModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div class="bg-white rounded-lg w-full max-w-lg p-6">
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Post Leftover Charge</h2>
             <button @click="closeLeftoverModal" class="text-gray-500 hover:text-black">
@@ -901,15 +1072,17 @@
             <button @click="closeLeftoverModal" class="px-4 py-2 bg-gray-300 rounded">Cancel</button>
             <button @click="addLeftoverToCart" class="px-4 py-2 bg-orange-600 text-white rounded">Post Leftover</button>
           </div>
+          </div>
         </div>
-      </div>
+      </Transition>
 
       <!-- VOID ADDON MODAL -->
-      <div
-        v-if="showVoidAddonModal"
-        class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
-      >
-        <div class="bg-white rounded-lg w-full max-w-md p-6">
+      <Transition name="pos-modal">
+        <div
+          v-if="showVoidAddonModal"
+          class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4"
+        >
+          <div class="bg-white rounded-lg w-full max-w-md p-6">
           <div class="flex justify-between items-center mb-4">
             <h2 class="text-xl font-semibold">Void Add-on</h2>
             <button @click="closeVoidAddonModal" class="text-gray-500 hover:text-black">
@@ -976,6 +1149,7 @@
           </div>
         </div>
       </div>
+      </Transition>
 
       <!-- TOAST -->
       <div v-if="showToast" class="fixed top-5 right-5 bg-green-600 text-white px-6 py-3 rounded-lg shadow-lg z-50">
@@ -987,6 +1161,7 @@
 </template>
 
 <script setup>
+import { nextTick, ref } from 'vue'
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout.vue'
 import { usePosIndex } from '@/Composables/pos/usePosIndex'
 
@@ -1079,12 +1254,24 @@ const {
   paxDraft,
   paxError,
   canEditPax,
+  baseHeadRules,
   paxDraftTotalPax,
   paxDraftBaseSubtotal,
   openPaxModal,
   closePaxModal,
   updatePaxDraftQty,
   savePaxModal,
+  showEditPaxApprovalModal,
+  editPaxUsers,
+  selectedEditPaxApprover,
+  editPaxApprovalPassword,
+  editPaxApprovalError,
+  editPaxLoadError,
+  isLoadingEditPaxUsers,
+  isVerifyingEditPaxPassword,
+  closeEditPaxApprovalModal,
+  selectEditPaxApprover,
+  verifyEditPaxApproval,
   selectTable,
   removeFromCart,
   removeAddon,
@@ -1117,4 +1304,108 @@ const {
   getSessionBaseTotal,
   reservationFee,
 } = usePosIndex()
+
+const showVoucherModal = ref(false)
+const isApplyingVoucher = ref(false)
+const isApprovingManager = ref(false)
+
+const openVoucherModal = () => {
+  voucherError.value = ''
+  voucherSuccess.value = ''
+  showVoucherModal.value = true
+}
+
+const closeVoucherModal = () => {
+  showVoucherModal.value = false
+}
+
+const handleApplyVoucher = async () => {
+  if (isApplyingVoucher.value) return
+
+  voucherError.value = ''
+  voucherSuccess.value = ''
+  isApplyingVoucher.value = true
+
+  try {
+    await applyVoucher()
+
+    if (voucherSuccess.value) {
+      showVoucherModal.value = false
+    }
+  } finally {
+    isApplyingVoucher.value = false
+  }
+}
+
+const handleUseManagerAccount = async () => {
+  if (isApprovingManager.value) return
+
+  isApprovingManager.value = true
+
+  try {
+    await useManagerAccount()
+  } finally {
+    isApprovingManager.value = false
+  }
+}
+
+const managerPasswordInput = ref(null)
+
+const focusManagerPassword = () => {
+  const input = Array.isArray(managerPasswordInput.value)
+    ? managerPasswordInput.value[0]
+    : managerPasswordInput.value
+  input?.focus()
+}
+
+const handleSelectManager = (manager) => {
+  selectedManager.value = manager
+  nextTick(focusManagerPassword)
+}
+
+const editPaxPasswordInput = ref(null)
+
+const focusEditPaxPassword = () => {
+  const input = Array.isArray(editPaxPasswordInput.value)
+    ? editPaxPasswordInput.value[0]
+    : editPaxPasswordInput.value
+  input?.focus()
+}
+
+const handleSelectEditPaxApprover = (user) => {
+  selectEditPaxApprover(user)
+  nextTick(focusEditPaxPassword)
+}
 </script>
+
+<style>
+.pos-modal-enter-active,
+.pos-modal-leave-active {
+  transition: opacity 180ms ease;
+}
+
+.pos-modal-enter-active > div,
+.pos-modal-leave-active > div {
+  transition: opacity 180ms ease, transform 180ms ease;
+}
+
+.pos-modal-enter-from,
+.pos-modal-leave-to {
+  opacity: 0;
+}
+
+.pos-modal-enter-from > div,
+.pos-modal-leave-to > div {
+  opacity: 0;
+  transform: translateY(0.5rem) scale(0.98);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pos-modal-enter-active,
+  .pos-modal-leave-active,
+  .pos-modal-enter-active > div,
+  .pos-modal-leave-active > div {
+    transition-duration: 0ms;
+  }
+}
+</style>

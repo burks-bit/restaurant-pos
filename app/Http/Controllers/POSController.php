@@ -57,6 +57,47 @@ class POSController extends Controller
         }
     }
 
+    public function editPaxUsers()
+    {
+        try {
+            return $this->posService->editPaxUsers();
+        } catch (\Throwable $e) {
+            Log::error('POSController@editPaxUsers failed: ' . $e->getMessage());
+            return response()->json([
+                'users' => [],
+                'message' => 'Failed to load approver accounts.',
+            ], 500);
+        }
+    }
+
+    public function verifyEditPaxPassword(Request $request)
+    {
+        try {
+            return $this->posService->verifyEditPaxPassword($request);
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            Log::error('POSController@verifyEditPaxPassword failed: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to verify approver.',
+            ], 500);
+        }
+    }
+
+    public function clearEditPaxApproval(Request $request)
+    {
+        try {
+            return $this->posService->clearEditPaxApproval($request);
+        } catch (\Throwable $e) {
+            Log::error('POSController@clearEditPaxApproval failed: ' . $e->getMessage());
+            return response()->json([
+                'success' => false,
+                'message' => 'Failed to clear approval.',
+            ], 500);
+        }
+    }
+
     public function verifyVoucher($voucher_code)
     {
         try {

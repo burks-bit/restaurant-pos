@@ -214,6 +214,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::put('/pos/table-sessions/{tableSession}/heads', [TableController::class, 'updateSessionHeads'])
             ->name('pos.table-sessions.heads');
         Route::get('/pos-items', [POSController::class, 'indexPosItems'])->name('pos-items');
+        Route::get('/pos/edit-pax-users', [POSController::class, 'editPaxUsers'])
+            ->name('pos.edit-pax-users');
+        Route::post('/pos/verify-edit-pax-password', [POSController::class, 'verifyEditPaxPassword'])
+            ->middleware('throttle:10,1')
+            ->name('pos.verify-edit-pax-password');
+        Route::delete('/pos/edit-pax-approval', [POSController::class, 'clearEditPaxApproval'])
+            ->name('pos.clear-edit-pax-approval');
         Route::get('/pos/verify-voucher/{voucher_code}', [POSController::class, 'verifyVoucher'])->name('pos.verify-voucher');
         Route::post('/verify-manager-password', [POSController::class, 'verifyManagerPassword'])->name('verify-manager-password');
     };

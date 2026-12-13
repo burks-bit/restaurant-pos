@@ -11,6 +11,7 @@ export function usePosIndex() {
   const managers = ref(page.props.managers ?? [])
   const orderable_items = ref(page.props.orderable_items ?? [])
   const payment_methods = ref(page.props.payment_methods ?? [])
+  const head_prices = ref(page.props.head_prices ?? [])
   const is_discount_allowed = ref(Number(page.props.is_discount_allowed ?? 0))
   const cart = ref([])
 
@@ -205,13 +206,19 @@ export function usePosIndex() {
     return Math.min(excess, Number(totalCashPaid.value || 0))
   })
 
-  const refreshList = async () => {
+  let isRefreshing = false
+
+  const refreshList = async ({ syncCart = true } = {}) => {
+    if (isRefreshing) return
+
+    isRefreshing = true
+
     try {
       loading.value = true
       const response = await axios.get(`/${prefix.value}/pos/table-sessions`)
       table_sessions.value = (response.data.table_sessions ?? response.data).map(normalizeHeadCounts)
 
-      if (cart.value.length > 0) {
+      if (syncCart && cart.value.length > 0) {
         const currentSessionId = cart.value[0].id
         const updatedSession = table_sessions.value.find(
           (session) => Number(session.id) === Number(currentSessionId)
@@ -226,6 +233,7 @@ export function usePosIndex() {
       console.error('Refresh error:', error)
     } finally {
       loading.value = false
+      isRefreshing = false
     }
   }
 
@@ -235,10 +243,68 @@ export function usePosIndex() {
   const paxDraft = ref([])
   const paxError = ref('')
 
+  const showEditPaxApprovalModal = ref(false)
+  const editPaxUsers = ref([])
+  const selectedEditPaxApprover = ref(null)
+  const editPaxApprovalPassword = ref('')
+  const editPaxApprovalError = ref('')
+  const editPaxLoadError = ref('')
+  const isLoadingEditPaxUsers = ref(false)
+  const isVerifyingEditPaxPassword = ref(false)
+
+  const applicableHeadPrices = computed(() => {
+    if (!cart.value.length) return []
+    const session = cart.value[0]
+    return head_prices.value.filter(
+      (rule) => !session.pricing_scheme_id || Number(rule.pricing_scheme_id) === Number(session.pricing_scheme_id)
+    )
+  })
+
+  const baseHeadRules = computed(() => {
+    if (!cart.value.length) return []
+
+    const session = cart.value[0]
+    const rows = new Map()
+    const existingHeads = session.head_counts ?? []
+
+    existingHeads.forEach((head) => {
+      const ruleId = Number(head.head_pricing_rule_id ?? head.head_rule?.id)
+      if (!ruleId) return
+
+      rows.set(ruleId, {
+        id: head.id,
+        head_pricing_rule_id: ruleId,
+        label: head.head_rule?.label ?? 'Pax',
+        price_snapshot: Number(head.price_snapshot || 0),
+        qty: Number(head.qty || 0),
+        subtotal: Number(head.subtotal || 0),
+      })
+    })
+
+    applicableHeadPrices.value.forEach((rule) => {
+      const ruleId = Number(rule.id)
+      if (rows.has(ruleId)) return
+
+      rows.set(ruleId, {
+        id: null,
+        head_pricing_rule_id: ruleId,
+        label: rule.label,
+        price_snapshot: Number(rule.price || 0),
+        qty: 0,
+        subtotal: 0,
+      })
+    })
+
+    return Array.from(rows.values()).sort(
+      (a, b) => a.head_pricing_rule_id - b.head_pricing_rule_id
+    )
+  })
+
   const canEditPax = computed(() => {
     if (!cart.value.length) return false
     const session = cart.value[0]
-    return !session.is_package && (session.head_counts?.length ?? 0) > 0
+    return !session.is_package
+      && ((session.head_counts?.length ?? 0) > 0 || applicableHeadPrices.value.length > 0)
   })
 
   const paxDraftTotalPax = computed(() =>
@@ -252,24 +318,140 @@ export function usePosIndex() {
     return Math.round(total * 100) / 100
   })
 
-  const openPaxModal = () => {
+  const populatePaxDraft = () => {
+    const session = cart.value[0]
+    const existing = session.head_counts ?? []
+    const existingRuleIds = new Set(
+      existing.map((head) => Number(head.head_pricing_rule_id ?? head.head_rule?.id)).filter(Boolean)
+    )
+
+    const others = applicableHeadPrices.value
+      .filter((rule) => !existingRuleIds.has(Number(rule.id)))
+      .map((rule) => ({
+        id: null,
+        head_pricing_rule_id: rule.id,
+        label: rule.label,
+        price_snapshot: Number(rule.price || 0),
+        qty: 0,
+      }))
+
+    paxDraft.value = [
+      ...existing.map((head) => ({
+        id: head.id,
+        head_pricing_rule_id: head.head_pricing_rule_id ?? head.head_rule?.id,
+        label: head.head_rule?.label ?? 'Pax',
+        price_snapshot: Number(head.price_snapshot || 0),
+        qty: Number(head.qty || 0),
+      })),
+      ...others,
+    ]
+  }
+
+  const clearEditPaxApproval = async () => {
+    try {
+      await axios.delete(`/${prefix.value}/pos/edit-pax-approval`)
+    } catch (error) {
+      console.error('Failed to clear pax approval:', error)
+    }
+  }
+
+  const loadEditPaxUsers = async () => {
+    isLoadingEditPaxUsers.value = true
+    editPaxLoadError.value = ''
+
+    try {
+      const { data } = await axios.get(`/${prefix.value}/pos/edit-pax-users`)
+      editPaxUsers.value = data.users ?? []
+    } catch (error) {
+      editPaxUsers.value = []
+      editPaxLoadError.value = error.response?.data?.message || 'Failed to load approver accounts.'
+    } finally {
+      isLoadingEditPaxUsers.value = false
+    }
+  }
+
+  const openPaxModal = async () => {
     if (!canEditPax.value) {
       showToastMessage('Pax cannot be edited for this session.')
       return
     }
 
-    paxDraft.value = cart.value[0].head_counts.map((head) => ({
-      id: head.id,
-      label: head.head_rule?.label ?? 'Pax',
-      price_snapshot: Number(head.price_snapshot || 0),
-      qty: Number(head.qty || 0),
-    }))
     paxError.value = ''
-    showPaxModal.value = true
+    selectedEditPaxApprover.value = null
+    editPaxApprovalPassword.value = ''
+    editPaxApprovalError.value = ''
+    editPaxLoadError.value = ''
+    editPaxUsers.value = []
+    showEditPaxApprovalModal.value = true
+
+    await clearEditPaxApproval()
+    await loadEditPaxUsers()
   }
 
-  const closePaxModal = () => {
+  const closeEditPaxApprovalModal = async () => {
+    showEditPaxApprovalModal.value = false
+    selectedEditPaxApprover.value = null
+    editPaxApprovalPassword.value = ''
+    editPaxApprovalError.value = ''
+
+    await clearEditPaxApproval()
+  }
+
+  const selectEditPaxApprover = (user) => {
+    selectedEditPaxApprover.value = user
+    editPaxApprovalPassword.value = ''
+    editPaxApprovalError.value = ''
+  }
+
+  const verifyEditPaxApproval = async () => {
+    if (!selectedEditPaxApprover.value || !editPaxApprovalPassword.value) {
+      editPaxApprovalError.value = 'Select an approver and enter the password.'
+      return
+    }
+
+    isVerifyingEditPaxPassword.value = true
+    editPaxApprovalError.value = ''
+
+    try {
+      const { data } = await axios.post(`/${prefix.value}/pos/verify-edit-pax-password`, {
+        user_id: selectedEditPaxApprover.value.id,
+        password: editPaxApprovalPassword.value,
+        table_session_id: cart.value[0].id,
+      })
+
+      if (!data.success) {
+        editPaxApprovalError.value = data.message || 'Invalid approver account or password.'
+        return
+      }
+
+      showEditPaxApprovalModal.value = false
+      editPaxApprovalPassword.value = ''
+      paxError.value = ''
+
+      if (!paxDraft.value.length) {
+        populatePaxDraft()
+      }
+
+      showPaxModal.value = true
+    } catch (error) {
+      editPaxApprovalError.value = error.response?.status === 429
+        ? 'Too many attempts, please wait and try again.'
+        : (error.response?.data?.message || 'Invalid approver account or password.')
+    } finally {
+      isVerifyingEditPaxPassword.value = false
+    }
+  }
+
+  const closePaxModal = async () => {
     if (isSavingHeads.value) return
+
+    showEditPaxApprovalModal.value = false
+    selectedEditPaxApprover.value = null
+    editPaxApprovalPassword.value = ''
+    editPaxApprovalError.value = ''
+
+    await clearEditPaxApproval()
+
     showPaxModal.value = false
     paxDraft.value = []
     paxError.value = ''
@@ -287,12 +469,13 @@ export function usePosIndex() {
       return
     }
 
-    const currentHeads = cart.value[0].head_counts
-    const unchanged = currentHeads.length === paxDraft.value.length
-      && currentHeads.every((head) => {
-        const draft = paxDraft.value.find((row) => Number(row.id) === Number(head.id))
-        return draft && Number(draft.qty) === Number(head.qty)
-      })
+    const currentHeads = cart.value[0].head_counts ?? []
+    const unchanged = currentHeads.every((head) => {
+      const draft = paxDraft.value.find((row) => row.id != null && Number(row.id) === Number(head.id))
+      return draft && Number(draft.qty) === Number(head.qty)
+    }) && paxDraft.value
+      .filter((row) => row.id == null)
+      .every((row) => Number(row.qty || 0) === 0)
 
     if (unchanged) {
       closePaxModal()
@@ -303,9 +486,15 @@ export function usePosIndex() {
     paxError.value = ''
 
     try {
+      const heads = paxDraft.value
+        .filter((head) => head.id != null || Number(head.qty || 0) > 0)
+        .map((head) => head.id != null
+          ? { id: head.id, qty: head.qty }
+          : { head_pricing_rule_id: head.head_pricing_rule_id, qty: head.qty })
+
       const { data } = await axios.put(
         `/${prefix.value}/pos/table-sessions/${cart.value[0].id}/heads`,
-        { heads: paxDraft.value.map((head) => ({ id: head.id, qty: head.qty })) }
+        { heads }
       )
 
       const updated = data.table_session
@@ -324,6 +513,12 @@ export function usePosIndex() {
       paxDraft.value = []
       showToastMessage('Pax updated.')
     } catch (error) {
+      if (error.response?.status === 403) {
+        await openPaxModal()
+        paxError.value = 'Pax edit approval required.'
+        return
+      }
+
       paxError.value = error.response?.data?.message || 'Failed to save pax.'
     } finally {
       isSavingHeads.value = false
@@ -682,6 +877,9 @@ export function usePosIndex() {
 
   const requestManagerApproval = (type) => {
     approvalType.value = type
+    selectedManager.value = null
+    managerPassword.value = ''
+    passwordError.value = ''
     showManagerDiscountModal.value = true
   }
 
@@ -698,7 +896,18 @@ export function usePosIndex() {
 
   const applyVoucher = async () => {
     try {
-      const response = await axios.get(`/${prefix.value}/pos/verify-voucher/${voucherCode.value}`)
+      const code = String(voucherCode.value || '').trim()
+
+      if (!code) {
+        voucherError.value = 'Please enter a voucher code.'
+        voucherSuccess.value = ''
+        return
+      }
+
+      const response = await axios.get(
+        `/${prefix.value}/pos/verify-voucher/${encodeURIComponent(code)}`,
+        { timeout: 15000 }
+      )
 
       if (response.data.success) {
         voucherDiscount.value = response.data.voucher.type
@@ -717,11 +926,24 @@ export function usePosIndex() {
   }
 
   const useManagerAccount = async () => {
+    const password = String(managerPassword.value || '').trim()
+
+    if (!selectedManager.value || !password) {
+      passwordError.value = 'Select a manager and enter the password.'
+      return
+    }
+
+    passwordError.value = ''
+
     try {
-      const response = await axios.post(`/${prefix.value}/verify-manager-password`, {
-        manager_id: selectedManager.value?.id,
-        password: managerPassword.value,
-      })
+      const response = await axios.post(
+        `/${prefix.value}/verify-manager-password`,
+        {
+          manager_id: selectedManager.value.id,
+          password,
+        },
+        { timeout: 15000 }
+      )
 
       if (response.data.success) {
         managerApprovedDiscount.value = true
@@ -1068,7 +1290,7 @@ export function usePosIndex() {
     resetPayments()
 
     interval = setInterval(() => {
-      refreshList()
+      refreshList({ syncCart: false })
     }, 15000)
   })
 
@@ -1155,12 +1377,24 @@ export function usePosIndex() {
     paxDraft,
     paxError,
     canEditPax,
+    baseHeadRules,
     paxDraftTotalPax,
     paxDraftBaseSubtotal,
     openPaxModal,
     closePaxModal,
     updatePaxDraftQty,
     savePaxModal,
+    showEditPaxApprovalModal,
+    editPaxUsers,
+    selectedEditPaxApprover,
+    editPaxApprovalPassword,
+    editPaxApprovalError,
+    editPaxLoadError,
+    isLoadingEditPaxUsers,
+    isVerifyingEditPaxPassword,
+    closeEditPaxApprovalModal,
+    selectEditPaxApprover,
+    verifyEditPaxApproval,
     selectTable,
     removeFromCart,
     removeAddon,
