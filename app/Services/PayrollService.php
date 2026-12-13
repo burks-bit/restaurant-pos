@@ -50,10 +50,19 @@ class PayrollService
             ]);
 
             $selectedIds = collect($request->employees)->pluck('id')->all();
-            $employeeMap = Employee::with('latestEmployment')
+            $employeeMap = Employee::with([
+                    'latestEmployment',
+                    'deductionTemplate.details.deductionType',
+                ])
                 ->whereIn('id', $selectedIds)
                 ->get()
                 ->keyBy('id');
+
+            // Which set of template details applies is derived from the cutoff
+            // end date: 15th covers the 26th–10th, 30th covers the 11th–25th.
+            $cutoff = (int) \Carbon\Carbon::parse($request->end_date)->format('j') <= 10
+                ? '15th'
+                : '30th';
 
             foreach ($request->employees as $employee) {
                 $gross = (float) ($employee['total_earnings'] ?? 0);
@@ -70,8 +79,31 @@ class PayrollService
                     ? round(($lateMinutes / 60) * $hourlyRate, 2)
                     : 0;
 
-                $itemTotalDeductions = $lateAmount;
-                $netPay              = $gross - $itemTotalDeductions;
+                // Seed the deductions with the employee's template defaults for
+                // the matching cutoff, then add any computed tardiness.
+                $deductions = [];
+
+                foreach ($empModel?->deductionTemplate?->details ?? [] as $detail) {
+                    if (($detail->cutoff ?? '15th') !== $cutoff) {
+                        continue;
+                    }
+
+                    $typeName = $detail->deductionType?->name;
+                    $amount   = (float) ($detail->default_value ?? 0);
+
+                    if (! $typeName || $amount <= 0) {
+                        continue;
+                    }
+
+                    $deductions[$typeName] = round(($deductions[$typeName] ?? 0) + $amount, 2);
+                }
+
+                if ($lateAmount > 0) {
+                    $deductions['Tardiness'] = round(($deductions['Tardiness'] ?? 0) + $lateAmount, 2);
+                }
+
+                $itemTotalDeductions = round(array_sum($deductions), 2);
+                $netPay              = round($gross - $itemTotalDeductions, 2);
 
                 $payrollItem = PayrollItem::create([
                     'payroll_id'       => $payroll->id,
@@ -87,12 +119,14 @@ class PayrollService
                     'net_pay'          => $netPay,
                 ]);
 
-                if ($lateAmount > 0) {
+                foreach ($deductions as $typeName => $amount) {
                     PayrollDeduction::create([
                         'payroll_item_id' => $payrollItem->id,
-                        'deduction_type'  => 'Tardiness',
-                        'amount'          => $lateAmount,
-                        'remarks'         => "Tardiness deduction ({$lateMinutes} min late)",
+                        'deduction_type'  => $typeName,
+                        'amount'          => $amount,
+                        'remarks'         => $typeName === 'Tardiness' && $lateAmount > 0
+                            ? "Tardiness deduction ({$lateMinutes} min late)"
+                            : "Deduction template ({$cutoff} cutoff)",
                     ]);
                 }
             }

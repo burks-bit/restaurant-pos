@@ -78,6 +78,14 @@ export function usePayrollDetails(payroll) {
   // ─── Deductions ────────────────────────────────────────────────────────────
 
   const showDeductionModal = ref(false)
+  const missingDeductionTemplateTypes = ref([])
+
+  // Statutory types expected for each cutoff. The missing-template notice is
+  // shown only on these fields for the payroll's cutoff.
+  const TEMPLATE_NOTICE_TYPES_BY_CUTOFF = {
+    '15th': ['sss', 'pag-ibig'],
+    '30th': ['sss', 'philhealth'],
+  }
 
   const makeDeductionForm = () => ({
     payroll_item_id: null,
@@ -87,13 +95,6 @@ export function usePayrollDetails(payroll) {
   })
 
   const deductionForm = ref(makeDeductionForm())
-
-  const getDeductionAmount = (employee, typeName) => {
-    const row = (employee.deductions || []).find(
-      (d) => d.deduction_type === typeName
-    )
-    return row ? Number(row.amount || 0) : 0
-  }
 
   const buildDeductionsFromForm = () => {
     return deduction_types.value
@@ -122,12 +123,15 @@ export function usePayrollDetails(payroll) {
     return day <= 10 ? '15th' : '30th'
   })
 
-  const getDeductionDefaults = (employee) => {
+  const getMatchingDeductionDetails = (employee) => {
     const cutoff = payrollCutoff.value
-    const details = (employee.employee?.deduction_template?.details || [])
-      .filter((detail) => !cutoff || (detail.cutoff ?? '15th') === cutoff)
 
-    return details.reduce((acc, detail) => {
+    return (employee.employee?.deduction_template?.details || [])
+      .filter((detail) => !cutoff || (detail.cutoff ?? '15th') === cutoff)
+  }
+
+  const getDeductionDefaults = (employee) => {
+    return getMatchingDeductionDetails(employee).reduce((acc, detail) => {
       const name = detail.deduction_type?.name
       if (name) acc[name] = Number(detail.default_value || 0)
       return acc
@@ -136,13 +140,38 @@ export function usePayrollDetails(payroll) {
 
   const openDeductionModal = (employee) => {
     const saved = employee.deductions || []
-    const hasSaved = saved.length > 0
     const defaults = getDeductionDefaults(employee)
+    const savedAmounts = new Map(
+      saved.map((d) => [d.deduction_type, Number(d.amount || 0)])
+    )
 
+    // Track which statutory types have no template row for this payroll's
+    // cutoff so each input can explain why it is empty.
+    const definedTypes = new Set(
+      getMatchingDeductionDetails(employee)
+        .map((detail) => String(detail.deduction_type?.name ?? '').toLowerCase())
+        .filter(Boolean)
+    )
+
+    const expectedTypes = TEMPLATE_NOTICE_TYPES_BY_CUTOFF[payrollCutoff.value] ?? []
+
+    missingDeductionTemplateTypes.value = expectedTypes
+      .filter((name) => !definedTypes.has(name))
+      .map((name) =>
+        deduction_types.value.find(
+          (t) => String(t.name).toLowerCase() === name
+        )?.name
+      )
+      .filter(Boolean)
+
+    // Template defaults are the base values; any deduction already posted for
+    // this payroll item overrides only its own type. Previously the presence of
+    // any saved row (e.g. auto-posted Tardiness) discarded the template values
+    // entirely, leaving SSS/Pag-ibig blank for late employees.
     const amounts = Object.fromEntries(
       deduction_types.value.map((t) => [
         t.name,
-        hasSaved ? getDeductionAmount(employee, t.name) : (defaults[t.name] ?? 0),
+        savedAmounts.has(t.name) ? savedAmounts.get(t.name) : (defaults[t.name] ?? 0),
       ])
     )
     deductionForm.value = {
@@ -156,6 +185,7 @@ export function usePayrollDetails(payroll) {
 
   const closeDeductionModal = () => {
     showDeductionModal.value = false
+    missingDeductionTemplateTypes.value = []
   }
 
   const submitDeduction = async () => {
@@ -218,12 +248,32 @@ export function usePayrollDetails(payroll) {
     payroll_item_id: null,
     list: [],
     earnings: [],
+    cutoff: null,
+    templateDeductions: [],
   })
 
   const viewDeductionsTotal = computed(() => {
     return viewDeductions.value.list
       .reduce((sum, d) => sum + Number(d.amount || 0), 0)
       .toFixed(2)
+  })
+
+  const viewTemplateDeductionsTotal = computed(() => {
+    return viewDeductions.value.templateDeductions
+      .reduce((sum, d) => sum + Number(d.amount || 0), 0)
+      .toFixed(2)
+  })
+
+  const isTemplateDeductionPosted = (typeName) => {
+    return viewDeductions.value.list.some(
+      (d) => d.deduction_type === typeName
+    )
+  }
+
+  const hasPendingTemplateDeductions = computed(() => {
+    return viewDeductions.value.templateDeductions.some(
+      (d) => !isTemplateDeductionPosted(d.type)
+    )
   })
 
   const viewEarningsTotal = computed(() => {
@@ -233,11 +283,17 @@ export function usePayrollDetails(payroll) {
   })
 
   const openViewDeductions = (employee) => {
+    const defaults = getDeductionDefaults(employee)
+
     viewDeductions.value = {
       employee_name: `${employee.employee?.first_name || ''} ${employee.employee?.last_name || ''}`.trim(),
       payroll_item_id: employee.id,
       list: employee.deductions || [],
       earnings: employee.earnings || [],
+      cutoff: payrollCutoff.value,
+      templateDeductions: Object.entries(defaults)
+        .map(([type, amount]) => ({ type, amount: Number(amount || 0) }))
+        .filter((d) => d.amount > 0),
     }
     showViewDeductionsModal.value = true
   }
@@ -465,6 +521,7 @@ export function usePayrollDetails(payroll) {
     getNetPay,
 
     showDeductionModal,
+    missingDeductionTemplateTypes,
     deductionForm,
     openDeductionModal,
     closeDeductionModal,
@@ -473,6 +530,9 @@ export function usePayrollDetails(payroll) {
     showViewDeductionsModal,
     viewDeductions,
     viewDeductionsTotal,
+    viewTemplateDeductionsTotal,
+    isTemplateDeductionPosted,
+    hasPendingTemplateDeductions,
     openViewDeductions,
     closeViewDeductions,
     viewEarningsTotal,

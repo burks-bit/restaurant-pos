@@ -229,14 +229,25 @@
           </h2>
 
           <div class="flex flex-col gap-3 mb-4">
-            <template v-for="type in deduction_types" :key="type.id">
+            <div
+              v-for="type in deduction_types"
+              :key="type.id"
+              class="flex flex-col gap-1"
+            >
               <label class="text-sm font-medium">{{ type.name }}</label>
               <input
                 type="number"
                 v-model.number="deductionForm.amounts[type.name]"
                 class="border px-3 py-2 rounded"
               />
-            </template>
+              <p
+                v-if="missingDeductionTemplateTypes.includes(type.name)"
+                class="rounded border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-800"
+              >
+                No defined deduction template for this employee, update it. deduction
+                template will take effect in the next generating and posting of payroll.
+              </p>
+            </div>
           </div>
 
           <div class="flex justify-end gap-2">
@@ -314,6 +325,64 @@
                   </tr>
                 </tbody>
               </table>
+
+              <div v-if="viewDeductions.templateDeductions?.length" class="mt-4">
+                <h4 class="text-xs font-bold text-amber-700 uppercase tracking-wide mb-2">
+                  From Template
+                  <span class="font-normal normal-case text-gray-500">
+                    ({{ viewDeductions.cutoff }} cutoff)
+                  </span>
+                </h4>
+                <table class="w-full text-sm border rounded overflow-hidden">
+                  <thead class="bg-amber-50">
+                    <tr>
+                      <th class="px-3 py-2 text-left">Type</th>
+                      <th class="px-3 py-2 text-right">Amount</th>
+                      <th class="px-3 py-2 text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr
+                      v-for="d in viewDeductions.templateDeductions"
+                      :key="d.type"
+                      class="border-t"
+                    >
+                      <td class="px-3 py-2 capitalize">{{ d.type }}</td>
+                      <td class="px-3 py-2 text-right text-amber-700">
+                        ₱ {{ Number(d.amount || 0).toFixed(2) }}
+                      </td>
+                      <td class="px-3 py-2 text-right">
+                        <span
+                          v-if="isTemplateDeductionPosted(d.type)"
+                          class="text-xs font-semibold text-emerald-600"
+                        >
+                          Posted
+                        </span>
+                        <span v-else class="text-xs font-semibold text-amber-600">
+                          Not yet posted
+                        </span>
+                      </td>
+                    </tr>
+                    <tr class="border-t font-semibold bg-amber-50">
+                      <td class="px-3 py-2">Template Total</td>
+                      <td class="px-3 py-2 text-right text-amber-700">
+                        ₱ {{ viewTemplateDeductionsTotal }}
+                      </td>
+                      <td></td>
+                    </tr>
+                  </tbody>
+                </table>
+                <p
+                  v-if="hasPendingTemplateDeductions"
+                  class="mt-2 text-xs text-amber-700"
+                >
+                  Save deductions in the Deduction form to include pending template
+                  amounts in the payslip.
+                </p>
+              </div>
+              <div v-else class="mt-4 text-xs text-gray-400">
+                No template deductions defined for this cutoff.
+              </div>
             </div>
           </div>
         </div>
@@ -345,6 +414,7 @@ const {
   getNetPay,
 
   showDeductionModal,
+  missingDeductionTemplateTypes,
   deductionForm,
   openDeductionModal,
   closeDeductionModal,
@@ -354,6 +424,9 @@ const {
   viewDeductions,
   viewDeductionsTotal,
   viewEarningsTotal,
+  viewTemplateDeductionsTotal,
+  isTemplateDeductionPosted,
+  hasPendingTemplateDeductions,
   openViewDeductions,
   closeViewDeductions,
 
