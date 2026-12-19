@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\hasOne;
 
 class Order extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'user_id',
         'subtotal',

@@ -827,6 +827,12 @@ class RouteSeeder extends Seeder
             ['route_name' => 'Admin Configurations', 'route' => 'admin.configurations'],
             ['route_name' => 'Admin Configurations Store', 'route' => 'admin.configurations.store'],
             ['route_name' => 'Admin Configurations Update', 'route' => 'admin.configurations.update'],
+
+            // Audit logs
+            ['route_name' => 'Admin Audit Logs', 'route' => 'admin.audit-logs'],
+            ['route_name' => 'Manager Audit Logs', 'route' => 'manager.audit-logs'],
+            ['route_name' => 'Finance Audit Logs', 'route' => 'finance.audit-logs'],
+            ['route_name' => 'HR Audit Logs', 'route' => 'hr.audit-logs'],
         ];
 
         $now = now();

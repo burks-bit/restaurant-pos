@@ -94,6 +94,7 @@
                       <i class="fa fa-sign-in"></i> Arrived
                     </button>
                     <button
+                      v-if="r.status !== 'seated'"
                       class="flex items-center gap-1 px-1.5 py-0.5 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                       @click="openEditModal(r, pricingRules)"
                     >
@@ -283,6 +284,19 @@
                 <div>
                   <p class="text-gray-500">Encoded At</p>
                   <p class="font-medium text-gray-900">{{ formatDateTime(viewingReservation.created_at) }}</p>
+                </div>
+                <div>
+                  <p class="text-gray-500">Encoded By</p>
+                  <p class="font-medium text-gray-900">{{ viewingReservation.creator?.name ?? 'Not recorded' }}</p>
+                </div>
+                <div>
+                  <p class="text-gray-500">Last Edited</p>
+                  <p class="font-medium text-gray-900">
+                    <template v-if="viewingReservation.updater">
+                      {{ viewingReservation.updater.name }} · {{ formatDateTime(viewingReservation.updated_at) }}
+                    </template>
+                    <template v-else>Not recorded</template>
+                  </p>
                 </div>
                 <div>
                   <p class="text-gray-500">Scheduled Datetime</p>

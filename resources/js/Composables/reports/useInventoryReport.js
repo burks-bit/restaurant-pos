@@ -87,9 +87,10 @@ export function useInventoryReport() {
     window.location.href = url
   }
 
-  // ✅ Determine if current selection is dry or wet
+  // ✅ Determine if current selection is dry, wet, or vegetable
   const isDry = () => InventoryItemType.value === '1'
   const isWet = () => InventoryItemType.value === '0'
+  const isVegetable = () => InventoryItemType.value === '2'
 
   return {
     categories,
@@ -105,5 +106,6 @@ export function useInventoryReport() {
     generateExcelReport,
     isDry,
     isWet,
+    isVegetable,
   }
 }

@@ -364,6 +364,12 @@ const toggle = () => {
         </ul>
       </transition>
 
+      <!-- AUDIT LOGS -->
+      <Link :href="route('admin.audit-logs')" class="flex items-center w-full px-3 py-2 rounded-base hover:bg-gray-200 hover:text-fg-brand space-x-2">
+        <i class="fa fa-clipboard-list"></i>
+        <span>Audit Logs</span>
+      </Link>
+
       <!-- BIOMETRIX -->
       <button
         @click="biometrixOpen = !biometrixOpen"
@@ -407,6 +413,7 @@ const toggle = () => {
     <!-- MOBILE SIMPLE -->
     <div class="sm:hidden space-y-1 mt-4">
       <ResponsiveNavLink :href="route('dashboard')">Dashboard</ResponsiveNavLink>
+      <ResponsiveNavLink :href="route('admin.audit-logs')">Audit Logs</ResponsiveNavLink>
       <ResponsiveNavLink :href="route('admin.pos')">POS</ResponsiveNavLink>
       <ResponsiveNavLink :href="route('admin.orders')">Orders</ResponsiveNavLink>
       <!-- <ResponsiveNavLink :href="route('admin.menus')">Menus</ResponsiveNavLink> -->

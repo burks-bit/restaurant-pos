@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Expense extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'expense_category_id',
         'requesting_name',

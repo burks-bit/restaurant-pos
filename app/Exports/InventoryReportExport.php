@@ -38,8 +38,8 @@ class InventoryReportExport implements FromCollection, WithHeadings, WithTitle, 
             ]);
         }
 
-        // DRY ingredients — matches the image format
-        if ($this->itemType === '1') {
+        // DRY / VEGETABLE ingredients — matches the image format
+        if ($this->isDetailedType()) {
             return $this->data->map(fn($row) => [
                 'Item Name'    => $row['name'],
                 'Unit'         => $row['unit'],
@@ -71,7 +71,7 @@ class InventoryReportExport implements FromCollection, WithHeadings, WithTitle, 
             return ['Item Name', 'Unit', 'Quantity', 'Remarks'];
         }
 
-        if ($this->itemType === '1') {
+        if ($this->isDetailedType()) {
             return ['Item Name', 'Unit', 'Actual Count', 'IN', 'OUT', 'Final Count', 'Remarks'];
         }
 
@@ -83,11 +83,16 @@ class InventoryReportExport implements FromCollection, WithHeadings, WithTitle, 
         return 'Inventory Report';
     }
 
+    protected function isDetailedType(): bool
+    {
+        return in_array($this->itemType, ['1', '2'], true);
+    }
+
     protected function getLastColumn(): string
     {
         return match($this->itemType) {
             '0'     => 'D',  // 4 cols: Item Name, Unit, Quantity, Remarks
-            '1'     => 'G',  // 7 cols: Item Name, Unit, Actual Count, IN, OUT, Final Count, Remarks
+            '1', '2' => 'G', // 7 cols: Item Name, Unit, Actual Count, IN, OUT, Final Count, Remarks
             default => 'I',  // 9 cols: all
         };
     }
@@ -107,6 +112,7 @@ class InventoryReportExport implements FromCollection, WithHeadings, WithTitle, 
                 $sectionTitle = match($this->itemType) {
                     '0'     => 'WET GOODS',
                     '1'     => 'DRY GOODS',
+                    '2'     => 'VEGETABLE GOODS',
                     default => 'INVENTORY REPORT',
                 };
                 $sheet->mergeCells("A1:{$lastCol}1");
@@ -164,8 +170,8 @@ class InventoryReportExport implements FromCollection, WithHeadings, WithTitle, 
                         'font' => ['bold' => false],
                     ]);
 
-                    // Color-code dry columns: Actual Count=yellow, IN=green, OUT=red, Final=blue
-                    if ($this->itemType === '1') {
+                    // Color-code detailed columns: Actual Count=yellow, IN=green, OUT=red, Final=blue
+                    if ($this->isDetailedType()) {
                         for ($row = 4; $row <= $lastRow; $row++) {
                             $sheet->getStyle("C{$row}")->getFont()->getColor()->setARGB('FF856404'); // Actual Count amber
                             $sheet->getStyle("D{$row}")->getFont()->getColor()->setARGB('FF155724'); // IN green

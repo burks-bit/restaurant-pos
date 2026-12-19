@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Voucher extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'control_no',       // Unique identifier
         'type',             // '20%', '30%', '40%', '50%', 'Free Meal'

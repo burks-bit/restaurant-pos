@@ -24,6 +24,7 @@ use App\Http\Controllers\PettyCashController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\ExpenseController;
 use App\Http\Controllers\CashRegisterController;
+use App\Http\Controllers\AuditLogController;
 use Illuminate\Foundation\Application;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
@@ -107,6 +108,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('/items/{item}/stock-out', [InventoryController::class, 'stockOut'])->name('inventory.stock-out');
 
         Route::post('/inventory/{item}/physical-count', [InventoryController::class, 'physicalCount'])->name('inventory.physical-count');
+        Route::post('/inventory/{item}/daily-record', [InventoryController::class, 'saveDailyRecord'])->name('inventory.daily-record');
 
         if ($withCategories) {
             Route::get('/inventory/categories', [InventoryController::class, 'getCategories'])->name('inventory.categories');
@@ -451,6 +453,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     */
     Route::prefix('manager')->name('manager.')->group(function () use ($nonAdminSharedRoutes) {
         $nonAdminSharedRoutes();
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:1')
+            ->name('audit-logs');
     });
 
     /*
@@ -487,6 +493,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     */
     Route::prefix('hr')->name('hr.')->group(function () use ($nonAdminSharedRoutes) {
         $nonAdminSharedRoutes();
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:7')
+            ->name('audit-logs');
     });
 
     /*
@@ -496,6 +506,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     */
     Route::prefix('finance')->name('finance.')->group(function () use ($nonAdminSharedRoutes) {
         $nonAdminSharedRoutes();
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:6')
+            ->name('audit-logs');
     });
 
     /*
@@ -505,6 +519,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     */
     Route::prefix('admin')->name('admin.')->group(function () use ($adminRoutes) {
         $adminRoutes();
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])
+            ->middleware('role:0')
+            ->name('audit-logs');
     });
 
     /*

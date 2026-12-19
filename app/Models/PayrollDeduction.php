@@ -6,6 +6,11 @@ use Illuminate\Database\Eloquent\Model;
 
 class PayrollDeduction extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    /** High-volume rows: log edits and deletions, not every insert. */
+    protected static array $auditEvents = ['updated', 'deleted'];
+
     protected $fillable = [
         'payroll_item_id',
         'deduction_type',

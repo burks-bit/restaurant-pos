@@ -169,6 +169,18 @@
                 </label>
               </div>
 
+              <div class="flex items-center gap-2">
+                <input
+                  id="new_void_rsvp"
+                  type="checkbox"
+                  v-model="newForm.void_rsvp"
+                  class="rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                />
+                <label for="new_void_rsvp" class="text-sm font-medium text-gray-700">
+                  Allow delete reservations?
+                </label>
+              </div>
+
               <div class="flex justify-end gap-2 mt-4">
                 <button
                   type="button"
@@ -278,6 +290,18 @@
                       />
                       <label for="edit_is_edit_pax_pos" class="text-sm font-medium text-gray-700">
                         Allow edit pax?
+                      </label>
+                    </div>
+
+                    <div class="flex items-center gap-2 mt-3">
+                      <input
+                        id="edit_void_rsvp"
+                        type="checkbox"
+                        v-model="editForm.void_rsvp"
+                        class="rounded border-gray-300 text-blue-600 focus:ring-blue-600"
+                      />
+                      <label for="edit_void_rsvp" class="text-sm font-medium text-gray-700">
+                        Allow delete reservations?
                       </label>
                     </div>
                   </div>
@@ -450,6 +474,7 @@ const newForm = ref({
   password: '',
   role: 2,
   is_edit_pax_pos: false,
+  void_rsvp: false,
 })
 
 const editForm = ref({
@@ -460,6 +485,7 @@ const editForm = ref({
   role: 2,
   route_ids: [],
   is_edit_pax_pos: false,
+  void_rsvp: false,
 })
 
 const filteredUsers = computed(() => {
@@ -555,7 +581,7 @@ function toggleCheckAll(event) {
 }
 
 function createUser() {
-  newForm.value = { name: '', email: '', password: '', role: 2, is_edit_pax_pos: false }
+  newForm.value = { name: '', email: '', password: '', role: 2, is_edit_pax_pos: false, void_rsvp: false }
   showAddModal.value = true
 }
 
@@ -572,6 +598,7 @@ function editUser(user) {
     password: '',
     route_ids: selectedAccessRouteIds,
     is_edit_pax_pos: Boolean(user.is_edit_pax_pos),
+    void_rsvp: Boolean(user.void_rsvp),
   }
 
   showEditModal.value = true
@@ -602,6 +629,7 @@ function saveUser() {
     onSuccess: () => {
       showAddModal.value = false
       newForm.value.is_edit_pax_pos = false
+      newForm.value.void_rsvp = false
     },
   })
 }

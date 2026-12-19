@@ -21,7 +21,6 @@ export function useTablesIndex() {
     name: '',
     capacity: 4,
     parent_id: null,
-    status: 'vacant',
   })
 
   const filteredTables = computed(() => {
@@ -67,7 +66,6 @@ export function useTablesIndex() {
       name: '',
       capacity: 4,
       parent_id: null,
-      status: 'vacant',
     }
   }
 
@@ -87,7 +85,6 @@ export function useTablesIndex() {
       name: table.name ?? '',
       capacity: table.capacity ?? 4,
       parent_id: table.parent_id ?? null,
-      status: table.status ?? 'vacant',
     }
 
     showEditModal.value = true
@@ -116,7 +113,7 @@ export function useTablesIndex() {
 
   const deleteTable = (table) => {
     if (confirm(`Delete ${table.name}?`)) {
-      router.delete(`/admin/tables/delete/${table.id}`)
+      router.delete(`/admin/tables/destroy/${table.id}`)
     }
   }
 

@@ -11,6 +11,8 @@ use App\Models\Order;
 
 class User extends Authenticatable
 {
+    use \App\Models\Concerns\Auditable;
+
     use HasFactory, Notifiable;
 
     const ROLE_ADMIN   = 0;
@@ -75,6 +77,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'role' => 'integer',
             'is_edit_pax_pos' => 'boolean',
+            'void_rsvp' => 'boolean',
         ];
     }
 

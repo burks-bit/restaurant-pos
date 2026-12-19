@@ -496,12 +496,12 @@ class OrderService
                 ]);
             }
 
+            // One model at a time so each billed add-on is audited.
             $tableSession->addons()
                 ->where('is_billed', false)
                 ->where('is_void', 0)
-                ->update([
-                    'is_billed' => true,
-                ]);
+                ->get()
+                ->each(fn ($addon) => $addon->update(['is_billed' => true]));
 
             $tableSession->update([
                 'cashier_id' => auth()->id(),
@@ -654,9 +654,8 @@ class OrderService
             // MARK SESSION ADDONS AS BILLED
             $tableSession->addons()
                 ->where('is_billed', false)
-                ->update([
-                    'is_billed' => true,
-                ]);
+                ->get()
+                ->each(fn ($addon) => $addon->update(['is_billed' => true]));
 
             $tableSession->update([
                 'cashier_id' => auth()->id(),
@@ -1397,7 +1396,8 @@ class OrderService
     public function destroy(Order $order)
     {
         $order->update(['status' => 'cancelled']);
-        $order->items()->update(['cancelled' => true]);
+        // One model at a time so each cancelled item is audited.
+        $order->items()->get()->each(fn ($item) => $item->update(['cancelled' => true]));
 
         return redirect()->back();
     }

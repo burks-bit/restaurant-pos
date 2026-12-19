@@ -7,6 +7,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class OrderAddon extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
+    /** High-volume rows: log edits and deletions, not every insert. */
+    protected static array $auditEvents = ['updated', 'deleted'];
+
     protected $fillable = [
         'order_id',
         'inventory_item_id',

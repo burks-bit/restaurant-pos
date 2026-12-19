@@ -269,11 +269,18 @@
                     </option>
 
                     <option
-                      v-for="(label, value) in roles"
-                      :key="value"
-                      :value="Number(value)"
+                      v-for="label in positionOptions"
+                      :key="label"
+                      :value="label"
                     >
                       {{ label }}
+                    </option>
+
+                    <option
+                      v-if="newEmployment.position && !positionOptions.includes(newEmployment.position)"
+                      :value="newEmployment.position"
+                    >
+                      {{ newEmployment.position }}
                     </option>
                   </select>
                 </div>
@@ -413,7 +420,7 @@
                       :class="{ 'bg-blue-50': selectedEmployment?.id === detail.id }"
                     >
                       <td class="py-2">
-                        {{ roles[detail.position] || '—' }}
+                        {{ positionLabel(detail.position) }}
                       </td>
                       <td>{{ detail.department }}</td>
                       <td>{{ detail.hire_date ? new Date(detail.hire_date).toLocaleDateString('en-PH') : '—' }}</td>
@@ -451,11 +458,18 @@
 
                 <select v-model="employmentForm.position" class="border rounded-lg px-4 py-2 text-sm focus:ring-2 focus:ring-blue-400 outline-none">
                   <option
-                    v-for="(label, value) in roles"
-                    :key="value"
-                    :value="Number(value)"
+                    v-for="label in positionOptions"
+                    :key="label"
+                    :value="label"
                   >
                     {{ label }}
+                  </option>
+
+                  <option
+                    v-if="employmentForm.position && !positionOptions.includes(employmentForm.position)"
+                    :value="employmentForm.position"
+                  >
+                    {{ employmentForm.position }}
                   </option>
                 </select>
                 
@@ -543,11 +557,16 @@
                 </button>
 
                 <button
-                  class="px-2 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition"
+                  class="px-2 py-1 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 transition disabled:opacity-60 disabled:cursor-not-allowed inline-flex items-center gap-2"
+                  :disabled="isUpdatingEmployment"
                   @click="updateEmployment"
                 >
-                  <span class="fa fa-save"></span>
-                  Save Changes
+                  <span
+                    v-if="isUpdatingEmployment"
+                    class="fa fa-spinner fa-spin"
+                  ></span>
+                  <span v-else class="fa fa-save"></span>
+                  {{ isUpdatingEmployment ? 'Saving...' : 'Save Changes' }}
                 </button>
               </div>
             </div>
@@ -1125,6 +1144,7 @@ const {
 
   isLoading,
   isLoadingOT,
+  isUpdatingEmployment,
   isEditing,
 
   selectedEmployee,
@@ -1143,6 +1163,8 @@ const {
   employmentForm,
   newEmployment,
   otForm,
+  positionOptions,
+  positionLabel,
 
   documentTypes,
   fileInputs,

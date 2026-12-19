@@ -66,12 +66,29 @@
               <!-- Update Post Payroll button disabled condition -->
               <button
                 @click="postPayroll"
-                :disabled="selectedEmployeeIds.length === 0 || isLoading"
+                :disabled="!canPostPayroll || isLoading"
                 class="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50"
               >
                 Post Payroll
               </button>
             </div>
+          </div>
+
+          <div
+            v-if="hasSelectedInvalidEmployees"
+            class="mt-4 flex flex-wrap items-center gap-2 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800"
+          >
+            <span>
+              Selected rows with no daily rate, 0 days and 0 hours, or no
+              computed gross pay cannot be posted.
+            </span>
+            <button
+              type="button"
+              class="font-semibold underline"
+              @click="openSelectedValidation"
+            >
+              View details
+            </button>
           </div>
         </div>
 
@@ -101,7 +118,7 @@
 
               <tbody>
                 <tr v-if="employees.length === 0">
-                  <td colspan="8" class="text-center py-6 text-gray-400">
+                  <td colspan="9" class="text-center py-6 text-gray-400">
                     No payroll records found.
                   </td>
                 </tr>
@@ -119,10 +136,12 @@
                       @change="toggleEmployee(emp.id)"
                     />
                   </td>
-                  <td class="border px-3 py-2 font-semibold">
-                    {{ emp.first_name }} {{ emp.last_name }}
+                  <td class="border px-3 py-2">
+                    <div class="font-semibold">
+                      {{ emp.last_name }}, {{ emp.first_name }}
+                    </div>
                     <small class="text-teal-600 text-xs">
-                      ({{ emp.employee_code }})
+                      {{ emp.employee_code }}
                     </small>
                   </td>
                   <td class="border px-3 py-2 text-center">
@@ -165,6 +184,58 @@
 
       </div>
     </div>
+
+    <div
+      v-if="showValidationModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50"
+    >
+      <div class="bg-white rounded-lg shadow-lg w-[520px] max-w-[92vw] p-6 max-h-[80vh] overflow-auto">
+        <div class="mb-4 flex items-start justify-between gap-4">
+          <h2 class="text-lg font-semibold text-gray-900">
+            Cannot Post Payroll
+          </h2>
+          <button
+            type="button"
+            class="text-gray-500 hover:text-gray-700"
+            @click="closeValidationModal"
+          >
+            <i class="fa fa-times"></i>
+          </button>
+        </div>
+
+        <p class="mb-4 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          {{ validationMessage }}
+        </p>
+
+        <ul
+          v-if="validationEmployees.length"
+          class="divide-y divide-gray-200 rounded border border-gray-200"
+        >
+          <li
+            v-for="emp in validationEmployees"
+            :key="emp.id"
+            class="px-3 py-2"
+          >
+            <div class="font-medium text-gray-800">
+              {{ emp.name || `${emp.last_name || ''}, ${emp.first_name || ''}` }}
+            </div>
+            <div class="text-xs text-teal-600">
+              {{ emp.employee_code }}
+            </div>
+          </li>
+        </ul>
+
+        <div class="mt-4 flex justify-end">
+          <button
+            type="button"
+            class="rounded bg-gray-800 px-4 py-2 text-white hover:bg-gray-900"
+            @click="closeValidationModal"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
   </AuthenticatedLayout>
 </template>
 
@@ -185,6 +256,15 @@ const {
   allSelected,
   toggleEmployee,
   toggleAll,
+
+  hasSelectedInvalidEmployees,
+  canPostPayroll,
+
+  showValidationModal,
+  validationMessage,
+  validationEmployees,
+  openSelectedValidation,
+  closeValidationModal,
 } = usePayrollGenerate()
 
 const formatMinutes = (minutes) => {

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class CashRegister extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'cashier_id',
         'shift_id',

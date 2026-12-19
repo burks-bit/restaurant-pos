@@ -524,6 +524,8 @@ class DTRService
             }
         )
         ->where('status', 'active') // Only include active employees
+        ->orderBy('last_name')
+        ->orderBy('first_name')
         ->get();
 
         $payrollData = [];
@@ -540,6 +542,9 @@ class DTRService
             // $dailyRate        = optional($employmentDetail)->daily_rate ?? 0; // get the daily rate in employee.latestEmployment
             $employmentDetail = $emp->latestEmployment;
             $dailyRate        = $employmentDetail->daily_rate ?? 0;
+            $hasDailyRate     = $employmentDetail !== null
+                && $employmentDetail->daily_rate !== null
+                && (float) $employmentDetail->daily_rate > 0;
             $overtimeRate     = $employmentDetail->overtime_rate ?? 1.25;
             $hourlyRate       = $dailyRate > 0 ? $dailyRate / 8 : 0;
             // $overtimeRate     = optional($employmentDetail)->overtime_rate ?? 1.25;
@@ -675,6 +680,7 @@ class DTRService
                 'overtime_hours' => round($overtimeHours, 2),
                 'total_earnings' => round($totalEarnings, 2),
                 'daily_rate'     => round($dailyRate, 2),
+                'has_daily_rate' => $hasDailyRate,
                 'hourly_rate'    => round($hourlyRate, 2),
                 'late_amount'    => round($lateAmount, 2),
             ];

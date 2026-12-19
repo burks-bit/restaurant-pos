@@ -29,26 +29,37 @@ class TableService
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:100',
-            'capacity' => 'nullable|integer|min:1',
-        ]);
+        $validated = $request->validate($this->tableRules());
 
-        Table::create($validated);
+        if ($error = $this->parentError(null, $validated['parent_id'] ?? null)) {
+            return back()->withErrors(['parent_id' => $error])->with('error', $error);
+        }
+
+        Table::create([
+            'name' => $validated['name'],
+            'capacity' => $validated['capacity'] ?? 4,
+            'parent_id' => $validated['parent_id'] ?? null,
+        ]);
 
         return back()->with('success', 'Table created successfully.');
     }
 
+    /**
+     * Name, capacity and parent table are the editable fields. A table's
+     * status is not stored on the table: it comes from its open session.
+     */
     public function update(Request $request, Table $table)
     {
-        $validated = $request->validate([
-            'status' => 'required|in:vacant,occupied',
-            'guests_count' => 'nullable|integer|min:0',
-        ]);
+        $validated = $request->validate($this->tableRules());
+
+        if ($error = $this->parentError($table, $validated['parent_id'] ?? null)) {
+            return back()->withErrors(['parent_id' => $error])->with('error', $error);
+        }
 
         $table->update([
-            'status' => $validated['status'],
-            'guests_count' => $validated['guests_count'] ?? $table->guests_count,
+            'name' => $validated['name'],
+            'capacity' => $validated['capacity'] ?? $table->capacity,
+            'parent_id' => $validated['parent_id'] ?? null,
         ]);
 
         return back()->with('success', 'Table updated successfully.');
@@ -56,9 +67,51 @@ class TableService
 
     public function destroy(Table $table)
     {
+        // Deleting a table also deletes its table sessions (ON DELETE CASCADE),
+        // which would erase past dine-in records, so only unused tables go.
+        if ($table->sessions()->exists()) {
+            return back()->with('error', 'This table has session history and cannot be deleted.');
+        }
+
         $table->delete();
 
         return back()->with('success', 'Table deleted successfully.');
+    }
+
+    private function tableRules(): array
+    {
+        return [
+            'name' => 'required|string|max:100',
+            'capacity' => 'nullable|integer|min:1',
+            'parent_id' => 'nullable|integer|exists:tables,id',
+        ];
+    }
+
+    /**
+     * Tables are one level deep: a sub-table's parent must be a main table,
+     * and a table that has sub-tables cannot become a sub-table itself.
+     */
+    private function parentError(?Table $table, $parentId): ?string
+    {
+        if (! $parentId) {
+            return null;
+        }
+
+        if ($table && (int) $parentId === (int) $table->id) {
+            return 'A table cannot be its own parent.';
+        }
+
+        $parent = Table::find($parentId);
+
+        if ($parent?->parent_id) {
+            return 'The parent must be a main table, not a sub-table.';
+        }
+
+        if ($table && $table->children()->exists()) {
+            return 'This table has sub-tables, so it cannot be placed under another table.';
+        }
+
+        return null;
     }
 
     public function get_tables()
@@ -196,10 +249,10 @@ class TableService
 
             // ← add here, before return
             if ($request->filled('reservation_id')) {
-                Reservation::where('id', $request->reservation_id)
-                    ->update([
-                        'status'           => 'seated',
-                        'table_session_id' => $session->id,
+                // Saved as a model so seating the reservation is audited.
+                Reservation::find($request->reservation_id)?->update([
+                    'status'           => 'seated',
+                    'table_session_id' => $session->id,
                 ]);
             }
         

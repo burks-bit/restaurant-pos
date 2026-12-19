@@ -263,7 +263,8 @@ class EmployeeService
                 'branch_id' => 1,
             ]);
 
-            $employee->user()->update([
+            // Update the linked login account as a model so the change is audited.
+            $employee->user?->update([
                 'name'      => $this->buildFullName($validated),
                 'email'     => $this->buildUsername($validated),
                 'role'      => $roleConstant,
@@ -309,11 +310,11 @@ class EmployeeService
     public function updateEmployment(Request $request, $employee, $employment)
     {
         $validated = $request->validate([
-            'position' => 'required|integer|max:255',
-            'department' => 'required|string|max:255',
+            'position' => 'required|string|max:255',
+            'department' => 'nullable|string|max:255',
             'hire_date' => 'required|date',
             'salary' => 'nullable|numeric',
-            'daily_rate' => 'required|numeric',
+            'daily_rate' => 'nullable|numeric',
         ]);
 
         $employmentRecord = EmploymentDetail::where('id', $employment)

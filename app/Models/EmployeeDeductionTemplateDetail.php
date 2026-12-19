@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EmployeeDeductionTemplateDetail extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'employee_deduction_template_id',
         'deduction_type_id',

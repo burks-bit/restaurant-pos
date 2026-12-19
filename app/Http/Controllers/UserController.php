@@ -40,6 +40,7 @@ class UserController extends Controller
             'password' => 'required|string|min:6',
             'role'     => ['required', 'integer', 'in:' . implode(',', array_keys(User::roles()))],
             'is_edit_pax_pos' => 'sometimes|boolean',
+            'void_rsvp' => 'sometimes|boolean',
         ]);
 
         User::create([
@@ -48,6 +49,7 @@ class UserController extends Controller
             'password' => Hash::make($validated['password']),
             'role'     => $validated['role'],
             'is_edit_pax_pos' => $request->boolean('is_edit_pax_pos'),
+            'void_rsvp' => $request->boolean('void_rsvp'),
         ]);
 
         return redirect()->back()->with('success', 'User created successfully.');
@@ -71,12 +73,14 @@ class UserController extends Controller
             'route_ids' => 'nullable|array',
             'route_ids.*' => 'integer|exists:app_routes,id',
             'is_edit_pax_pos' => 'sometimes|boolean',
+            'void_rsvp' => 'sometimes|boolean',
         ]);
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
         $user->role = $validated['role'];
         $user->is_edit_pax_pos = $request->boolean('is_edit_pax_pos');
+        $user->void_rsvp = $request->boolean('void_rsvp');
 
         if (!empty($validated['password'])) {
             $user->password = bcrypt($validated['password']);
@@ -84,10 +88,18 @@ class UserController extends Controller
 
         $user->save();
 
-        $routeIds = $validated['route_ids'] ?? [];
+        $routeIds = array_map('intval', $validated['route_ids'] ?? []);
 
-        // save user_accesses via pivot table
-        $user->accessibleRoutes()->sync($routeIds);
+        // Same result as accessibleRoutes()->sync($routeIds), but one model at a
+        // time so each granted or removed page access reaches the audit log.
+        $current = UserAccess::where('user_id', $user->id)->get();
+
+        $current->whereNotIn('route_id', $routeIds)
+            ->each(fn (UserAccess $access) => $access->delete());
+
+        foreach (array_diff(array_unique($routeIds), $current->pluck('route_id')->map('intval')->all()) as $routeId) {
+            UserAccess::create(['user_id' => $user->id, 'route_id' => $routeId]);
+        }
 
         return redirect()->back()->with('success', 'User updated successfully.');
     }

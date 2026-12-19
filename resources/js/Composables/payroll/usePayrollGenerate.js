@@ -37,6 +37,70 @@ const allSelected = computed(() =>
   selectedEmployeeIds.value.length === employees.value.length
 )
 
+const selectedEmployees = computed(() =>
+  employees.value.filter((e) => selectedEmployeeIds.value.includes(e.id))
+)
+
+const hasMissingDailyRate = (employee) =>
+  !employee.has_daily_rate || Number(employee.daily_rate || 0) <= 0
+
+const hasUncomputedPay = (employee) => {
+  const days = Number(employee.total_days || 0)
+  const hours = Number(employee.total_hours || 0)
+  const gross = Number(employee.total_earnings)
+
+  return (days === 0 && hours === 0) || !Number.isFinite(gross) || gross <= 0
+}
+
+const selectedInvalidEmployees = computed(() =>
+  selectedEmployees.value.filter(
+    (employee) => hasMissingDailyRate(employee) || hasUncomputedPay(employee)
+  )
+)
+
+const hasSelectedInvalidEmployees = computed(
+  () => selectedInvalidEmployees.value.length > 0
+)
+
+const canPostPayroll = computed(
+  () => selectedEmployeeIds.value.length > 0 && !hasSelectedInvalidEmployees.value
+)
+
+const showValidationModal = ref(false)
+const validationMessage = ref('')
+const validationEmployees = ref([])
+
+const openValidationModal = (message, employeesToShow = []) => {
+  validationMessage.value = message
+  validationEmployees.value = employeesToShow
+  showValidationModal.value = true
+}
+
+const closeValidationModal = () => {
+  showValidationModal.value = false
+  validationMessage.value = ''
+  validationEmployees.value = []
+}
+
+const openSelectedValidation = () => {
+  const missingRate = selectedInvalidEmployees.value.filter(hasMissingDailyRate)
+
+  if (missingRate.length > 0) {
+    openValidationModal(
+      'The following employees have no daily rate in employment details, define first and regenerate this payroll.',
+      missingRate
+    )
+    return
+  }
+
+  if (selectedInvalidEmployees.value.length > 0) {
+    openValidationModal(
+      'The following employees have 0 days and 0 hours or no computed gross pay, uncheck them or regenerate this payroll.',
+      selectedInvalidEmployees.value
+    )
+  }
+}
+
 // Update grandTotal to only sum selected
 // const grandTotal = computed(() => {
 //   return employees.value
@@ -61,8 +125,11 @@ const lateAmount = (emp) => {
     filters.value = {
       start_date: '',
       end_date: '',
+      branch_id: '',
     }
     employees.value = []
+    selectedEmployeeIds.value = []
+    closeValidationModal()
   }
 
   const getSchedules = async () => {
@@ -82,7 +149,15 @@ const lateAmount = (emp) => {
 
       employees.value = data ?? []
       console.log('Fetched employees:', employees.value)
-      selectedEmployeeIds.value = [] 
+      selectedEmployeeIds.value = []
+
+      const missingRates = employees.value.filter(hasMissingDailyRate)
+      if (missingRates.length > 0) {
+        openValidationModal(
+          'The following employees have no daily rate in employment details, define first and regenerate this payroll.',
+          missingRates
+        )
+      }
     } catch (error) {
       console.error(error)
       alert('Failed to fetch payroll preview.')
@@ -97,28 +172,38 @@ const postPayroll = async () => {
     alert('Please select at least one employee.')
     return
   }
+
+  if (!canPostPayroll.value) {
+    openSelectedValidation()
+    return
+  }
+
   if (!confirm('Are you sure you want to post this payroll?')) return
 
   try {
     isLoading.value = true
 
-    const selectedEmployees = employees.value
-      .filter(e => selectedEmployeeIds.value.includes(e.id))
-      .map(e => ({
-        ...e,
-        late_amount: lateAmount(e),
-      }))
+    const payloadEmployees = selectedEmployees.value.map(e => ({
+      ...e,
+      late_amount: lateAmount(e),
+    }))
 
     await axios.post(route(`${prefix.value}.payroll.post`), {
       ...filters.value,
-      employees: selectedEmployees,
+      employees: payloadEmployees,
     })
 
     alert('Payroll posted successfully.')
     resetState()
-    selectedEmployeeIds.value = []
   } catch (error) {
     console.error(error.response?.data || error)
+
+    const data = error.response?.data
+    if (error.response?.status === 422 && data?.message) {
+      openValidationModal(data.message, data.employees ?? [])
+      return
+    }
+
     alert('Failed to post payroll.')
   } finally {
     isLoading.value = false
@@ -139,5 +224,15 @@ const postPayroll = async () => {
     allSelected,
     toggleEmployee,
     toggleAll,
+
+    selectedInvalidEmployees,
+    hasSelectedInvalidEmployees,
+    canPostPayroll,
+
+    showValidationModal,
+    validationMessage,
+    validationEmployees,
+    openSelectedValidation,
+    closeValidationModal,
   }
 }

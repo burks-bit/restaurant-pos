@@ -75,6 +75,7 @@
               <option value="">Select Item Type</option>
               <option value="0">Wet Ingredients</option>
               <option value="1">Dry Ingredients</option>
+              <option value="2">Vegetable Ingredients</option>
               <option value="all">All</option>
             </select>
           </div>
@@ -122,8 +123,8 @@
               </tr>
             </thead>
 
-            <!-- ✅ DRY INGREDIENTS HEADER -->
-            <thead v-else-if="isDry()" class="sticky top-0 bg-gray-100 z-10">
+            <!-- ✅ DRY / VEGETABLE INGREDIENTS HEADER -->
+            <thead v-else-if="isDry() || isVegetable()" class="sticky top-0 bg-gray-100 z-10">
               <tr class="text-left font-semibold">
                 <th class="px-2 py-2 border">#</th>
                 <th class="px-2 py-2 border">Category</th>
@@ -173,8 +174,8 @@
                 </tr>
               </template>
 
-              <!-- ✅ DRY INGREDIENTS ROWS -->
-              <template v-else-if="isDry()">
+              <!-- ✅ DRY / VEGETABLE INGREDIENTS ROWS -->
+              <template v-else-if="isDry() || isVegetable()">
                 <tr
                   v-for="(movement, index) in inventoryMovements"
                   :key="movement.id"
@@ -274,5 +275,6 @@ const {
   generateExcelReport,
   isDry,
   isWet,
+  isVegetable,
 } = useInventoryReport()
 </script>

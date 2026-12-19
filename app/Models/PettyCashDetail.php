@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PettyCashDetail extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'petty_cash_id',
         'purpose',

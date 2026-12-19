@@ -115,4 +115,14 @@ class InventoryController extends Controller
             return back()->with('error', 'Failed to create physical count.');
         }
     }
+
+    public function saveDailyRecord(Request $request, InventoryItem $item)
+    {
+        try {
+            return $this->inventoryService->saveDailyRecord($request, $item);
+        } catch (\Throwable $e) {
+            Log::error('InventoryController@saveDailyRecord failed: ' . $e->getMessage());
+            return back()->with('error', 'Failed to save daily inventory record.');
+        }
+    }
 }

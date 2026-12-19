@@ -25,7 +25,8 @@ class PayrollService
     public function payrollIndex()
     {
         $payrolls = Payroll::withCount('items')
-            ->orderBy('cutoff_start', 'desc')
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
             ->get();
 
         return Inertia::render('Payrolls/PayrollIndex', [
@@ -57,6 +58,52 @@ class PayrollService
                 ->whereIn('id', $selectedIds)
                 ->get()
                 ->keyBy('id');
+
+            // Never post a selected row that cannot produce a valid payslip.
+            // Missing daily rates and rows with no computed pay both result in
+            // a zero-gross payroll item.
+            $missingRateEmployees = [];
+            $uncomputedEmployees = [];
+
+            foreach ($request->employees as $employee) {
+                $empModel = $employeeMap->get($employee['id'] ?? null);
+                $dailyRate = (float) ($empModel?->latestEmployment?->daily_rate ?? 0);
+                $days      = (int) ($employee['total_days'] ?? 0);
+                $hours     = (float) ($employee['total_hours'] ?? 0);
+                $gross     = (float) ($employee['total_earnings'] ?? 0);
+
+                $row = [
+                    'id'            => $employee['id'] ?? null,
+                    'name'          => trim(($empModel?->last_name ?? '') . ', ' . ($empModel?->first_name ?? ''), ', '),
+                    'employee_code' => $empModel?->employee_code,
+                ];
+
+                if ($dailyRate <= 0) {
+                    $missingRateEmployees[] = $row;
+                }
+
+                if (($days === 0 && $hours == 0) || $gross <= 0) {
+                    $uncomputedEmployees[] = $row;
+                }
+            }
+
+            if ($missingRateEmployees !== []) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'The following employees have no daily rate in employment details, define first and regenerate this payroll.',
+                    'employees' => $missingRateEmployees,
+                ], 422);
+            }
+
+            if ($uncomputedEmployees !== []) {
+                DB::rollBack();
+
+                return response()->json([
+                    'message' => 'The following employees have 0 days and 0 hours or no computed gross pay, uncheck them or regenerate this payroll.',
+                    'employees' => $uncomputedEmployees,
+                ], 422);
+            }
 
             // Which set of template details applies is derived from the cutoff
             // end date: 15th covers the 26th–10th, 30th covers the 11th–25th.
@@ -215,9 +262,11 @@ class PayrollService
                     ]
                 );
             } else {
+                // One model at a time so each removed line is audited.
                 PayrollEarning::where('payroll_item_id', $item->id)
                     ->where('earning_type', $type)
-                    ->delete();
+                    ->get()
+                    ->each(fn ($line) => $line->delete());
             }
         }
 
@@ -267,7 +316,8 @@ class PayrollService
                 // Remove the deduction row if amount was cleared to 0
                 PayrollDeduction::where('payroll_item_id', $item->id)
                     ->where('deduction_type', $type)
-                    ->delete();
+                    ->get()
+                    ->each(fn ($line) => $line->delete());
             }
         }
 
@@ -492,9 +542,12 @@ class PayrollService
                                 $itemChanged = true;
                             } else {
                                 // Amount cleared to 0/blank => remove the row.
-                                $deleted = $config['model']::where('payroll_item_id', $item->id)
+                                // One model at a time so each removed line is audited.
+                                $lines = $config['model']::where('payroll_item_id', $item->id)
                                     ->where($config['typeField'], $type)
-                                    ->delete();
+                                    ->get();
+                                $lines->each(fn ($line) => $line->delete());
+                                $deleted = $lines->count();
                                 if ($deleted) {
                                     $itemChanged = true;
                                 }

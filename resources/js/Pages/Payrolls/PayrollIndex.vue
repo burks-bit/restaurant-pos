@@ -17,6 +17,7 @@
         <table class="min-w-full text-sm text-gray-700">
           <thead class="bg-gray-100 text-xs uppercase tracking-wider">
             <tr>
+              <th class="px-4 py-3 text-left">ID</th>
               <th class="px-4 py-3 text-left">Cutoff Start</th>
               <th class="px-4 py-3 text-left">Cutoff End</th>
               <th class="px-4 py-3 text-left">Status</th>
@@ -32,6 +33,9 @@
               :key="payroll.id"
               class="border-t hover:bg-gray-50"
             >
+              <td class="px-4 py-3 font-medium text-gray-900">
+                #{{ payroll.id }}
+              </td>
               <td class="px-4 py-3">
                 {{ formatDate(payroll.cutoff_start) }}
               </td>
@@ -64,7 +68,7 @@
             </tr>
 
             <tr v-if="!payrolls.length">
-              <td colspan="6" class="px-4 py-6 text-center text-gray-500">
+              <td colspan="7" class="px-4 py-6 text-center text-gray-500">
                 No payroll records found.
               </td>
             </tr>

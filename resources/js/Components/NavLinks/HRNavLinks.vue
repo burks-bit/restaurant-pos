@@ -156,6 +156,12 @@ const toggle = () => {
         <span>Reservations</span>
       </Link>
 
+      <!-- AUDIT LOGS -->
+      <Link :href="route('hr.audit-logs')" class="flex items-center w-full px-3 py-2 rounded-base hover:bg-gray-200 hover:text-fg-brand space-x-2">
+        <i class="fa fa-clipboard-list"></i>
+        <span>Audit Logs</span>
+      </Link>
+
       <!-- MY BIOMETRIX (Optional) -->
       <button
         @click="biometrixOpen = !biometrixOpen"
@@ -203,6 +209,7 @@ const toggle = () => {
     <!-- MOBILE SIMPLE -->
     <div class="sm:hidden space-y-1 mt-4">
       <ResponsiveNavLink :href="route('dashboard')">Dashboard</ResponsiveNavLink>
+      <ResponsiveNavLink :href="route('hr.audit-logs')">Audit Logs</ResponsiveNavLink>
       <ResponsiveNavLink :href="route('hr.employees.index')">Employees</ResponsiveNavLink>
       <ResponsiveNavLink :href="route('hr.generate-payroll')">DTR</ResponsiveNavLink>
     </div>

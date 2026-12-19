@@ -7,8 +7,10 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 
 class Table extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     use HasFactory;
-    protected $fillable = ['name','capacity'];
+    protected $fillable = ['name', 'capacity', 'parent_id'];
 
     public function sessions()
     {

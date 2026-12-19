@@ -8,12 +8,14 @@ export function useEmployeesIndex(props) {
 
   const employees = computed(() => props.employees ?? [])
   const roles = computed(() => props.roles ?? {})
+  const positionOptions = computed(() => Object.values(roles.value ?? {}))
   const branches = computed(() => props.branches ?? [])
   
   console.log(roles.value)
 
   const isLoading = ref(false)
   const isLoadingOT = ref(false)
+  const isUpdatingEmployment = ref(false)
 
   const search = ref('')
   const showModal = ref(false)
@@ -293,15 +295,50 @@ export function useEmployeesIndex(props) {
     })
   }
 
+  const toDateInputValue = (value) => {
+    if (!value) return ''
+
+    const stringValue = String(value)
+    if (/^\d{4}-\d{2}-\d{2}$/.test(stringValue)) return stringValue
+
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return stringValue.slice(0, 10)
+
+    const year = date.getFullYear()
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+
+    return `${year}-${month}-${day}`
+  }
+
+  const normalizePosition = (position) => {
+    if (position === null || position === undefined) return ''
+
+    return roles.value?.[String(position)] ?? position
+  }
+
+  const positionLabel = (position) => normalizePosition(position) || '—'
+
+  const fillEmploymentForm = (employment) => {
+    employmentForm.value = {
+      ...employment,
+      position: normalizePosition(employment.position),
+      department: employment.department ?? '',
+      hire_date: toDateInputValue(employment.hire_date),
+      salary: employment.salary ?? '',
+      daily_rate: employment.daily_rate ?? '',
+    }
+  }
+
   const selectEmployment = (employment) => {
     selectedEmployment.value = employment
-    employmentForm.value = { ...employment }
+    fillEmploymentForm(employment)
     loadEmploymentDocuments(employment)
   }
 
   const editEmployment = (employment) => {
     selectedEmployment.value = employment
-    employmentForm.value = { ...employment }
+    fillEmploymentForm(employment)
     loadEmploymentDocuments(employment)
   }
 
@@ -312,15 +349,32 @@ export function useEmployeesIndex(props) {
   }
 
   const updateEmployment = () => {
+    if (!selectedEmployee.value || !selectedEmployment.value) return
+
+    const employeeId = selectedEmployee.value.id
+
+    isUpdatingEmployment.value = true
+
     router.put(
-      `/${prefix.value}/employees/${selectedEmployee.value.id}/employment/${selectedEmployment.value.id}/update`,
+      `/${prefix.value}/employees/${employeeId}/employment/${selectedEmployment.value.id}/update`,
       employmentForm.value,
       {
-        onSuccess: () => {
+        preserveState: true,
+        preserveScroll: true,
+        onSuccess: (page) => {
+          const updatedEmployees = page?.props?.employees ?? employees.value
+          const updatedEmployee = updatedEmployees.find((employee) => employee.id === employeeId)
+
+          if (updatedEmployee) {
+            selectedEmployee.value = updatedEmployee
+          }
+
           selectedEmployment.value = null
           resetEmploymentForm()
-          closeEmploymentModal()
           clearEmployeeDocuments()
+        },
+        onFinish: () => {
+          isUpdatingEmployment.value = false
         },
       }
     )
@@ -802,6 +856,7 @@ export function useEmployeesIndex(props) {
 
     isLoading,
     isLoadingOT,
+    isUpdatingEmployment,
 
     search,
     filteredEmployees,
@@ -891,6 +946,8 @@ export function useEmployeesIndex(props) {
     closeOtDetailsModal,
 
     roles,
+    positionOptions,
+    positionLabel,
     branches,
     selectedBranch,
     addEmployment,

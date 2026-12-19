@@ -77,6 +77,8 @@ class ReservationService
                     'pricingScheme',
                     'package',
                     'order.user',
+                    'creator:id,name',
+                    'updater:id,name',
                 ])
                 ->orderBy('created_at', 'desc');
 
@@ -138,6 +140,8 @@ class ReservationService
                 'package_id'           => $isPackage ? $data['package_id'] : null,
                 'package_pax'          => $isPackage ? $data['package_pax'] : null,
                 'package_price'        => $isPackage ? ($data['package_price'] ?? null) : null,
+                'created_by'           => auth()->id(),
+                'updated_by'           => auth()->id(),
             ]);
 
             // Pax breakdown only applies to pricing-scheme reservations.
@@ -251,8 +255,26 @@ class ReservationService
     {
         Log::info('ReservationService@update: Validated data', $request->all());
 
+        // Seated reservations belong to an open or closed table session; the
+        // Edit button is hidden for them and direct requests are refused too.
+        if ($reservation->status === 'seated') {
+            return redirect()->back()->with('error', 'A seated reservation can no longer be edited.');
+        }
+
         $mode = $request->input('mode', 'scheme');
         $data = $request->validate($this->rulesForMode($mode, false));
+
+        $newFee = round((float) ($data['reservation_fee'] ?? 0), 2);
+        $feeChanged = $newFee !== round((float) $reservation->reservation_fee, 2);
+
+        // Once a dine-in checkout has consumed the deposit, changing the fee
+        // would no longer match what was deducted on that bill.
+        if ($feeChanged && $this->reservationFeeConsumed($reservation)) {
+            return redirect()->back()->with(
+                'error',
+                'The reservation fee was already applied at checkout and can no longer be changed.'
+            );
+        }
 
         DB::transaction(function () use ($data, $mode, $reservation) {
             $isPackage = $mode === 'package';
@@ -271,6 +293,7 @@ class ReservationService
                 'package_id'           => $isPackage ? $data['package_id'] : null,
                 'package_pax'          => $isPackage ? $data['package_pax'] : null,
                 'package_price'        => $isPackage ? ($data['package_price'] ?? null) : null,
+                'updated_by'           => auth()->id(),
             ];
 
             // Package reservations also persist the selected shift.
@@ -294,9 +317,98 @@ class ReservationService
                     }
                 }
             }
+
+            // A consumed deposit belongs to a closed bill: leave it as recorded.
+            if (! $this->reservationFeeConsumed($reservation)) {
+                $this->syncDepositOrder($reservation, $data);
+            }
         });
 
         return redirect()->back()->with('success', 'Reservation updated.');
+    }
+
+    /**
+     * True when a paid dine-in order for this reservation exists, i.e. the
+     * deposit has already been deducted at the POS.
+     */
+    private function reservationFeeConsumed(Reservation $reservation): bool
+    {
+        return Order::where('reservation_id', $reservation->id)
+            ->whereNotNull('table_number')
+            ->where('status', 'paid')
+            ->exists();
+    }
+
+    /**
+     * Keep the RSVP deposit order and its "Reservation Fee" payment equal to
+     * the reservation's fee. The POS deducts the collected deposit payments
+     * (Reservation::feeAvailable), not the reservation_fee field, so without
+     * this an edited fee is shown on the reservation but not applied.
+     */
+    private function syncDepositOrder(Reservation $reservation, array $data): void
+    {
+        $depositOrder = Order::where('reservation_id', $reservation->id)
+            ->whereNull('table_number')
+            ->lockForUpdate()
+            ->first();
+
+        // Reservations without a deposit order fall back to reservation_fee
+        // in feeAvailable(), so there is nothing to keep in step.
+        if (! $depositOrder) {
+            return;
+        }
+
+        $fee = round((float) ($data['reservation_fee'] ?? 0), 2);
+
+        $depositOrder->update([
+            'subtotal'             => $fee,
+            'total'                => $fee,
+            'cash_amount'          => $fee,
+            'reservation_fee_used' => $fee,
+            'payment_method'       => $data['fee_payment_method'] ?? null,
+        ]);
+
+        $paymentMethod = PaymentMethod::where('code', 'reservation_fee')->first();
+        $referenceNo = ($paymentMethod && $paymentMethod->requires_reference)
+            ? (trim((string) ($data['fee_reference_no'] ?? '')) ?: null)
+            : null;
+
+        $payments = OrderPayment::where('order_id', $depositOrder->id)
+            ->where('is_void', false)
+            ->whereHas('paymentMethod', fn ($q) => $q->where('is_refund', 0))
+            ->orderBy('id')
+            ->get();
+
+        if ($fee <= 0) {
+            // Void rather than delete so the change stays auditable.
+            $payments->each(fn ($payment) => $payment->update(['is_void' => true]));
+            return;
+        }
+
+        $primary = $payments->first();
+
+        if ($primary) {
+            $primary->update([
+                'amount'          => $fee,
+                'amount_tendered' => $fee,
+                'reference_no'    => $referenceNo,
+            ]);
+
+            // Any extra deposit payments would double-count the fee.
+            $payments->slice(1)->each(fn ($payment) => $payment->update(['is_void' => true]));
+            return;
+        }
+
+        OrderPayment::create([
+            'order_id'          => $depositOrder->id,
+            'payment_method_id' => $paymentMethod?->id,
+            'amount'            => $fee,
+            'amount_tendered'   => $fee,
+            'reference_no'      => $referenceNo,
+            'remarks'           => null,
+            'received_by'       => auth()->id(),
+            'is_void'           => false,
+        ]);
     }
 
     /**
@@ -341,6 +453,18 @@ class ReservationService
 
     public function destroy(Reservation $reservation)
     {
+        // The Delete button is shown only to accounts allowed to delete
+        // reservations; direct requests are held to the same rule.
+        if (! auth()->user()?->void_rsvp) {
+            return redirect()->back()->with('error', 'You are not allowed to delete reservations.');
+        }
+
+        // Only reservations not yet seated can be deleted: a seated one is tied
+        // to a table session and its checkout.
+        if (! in_array($reservation->status, ['pending', 'confirmed'], true)) {
+            return redirect()->back()->with('error', 'Only pending or confirmed reservations can be deleted.');
+        }
+
         try {
             DB::transaction(function () use ($reservation) {
                 // ── Log the reservation details found ────────────────────────────
@@ -385,10 +509,14 @@ class ReservationService
                         ])->toArray(),
                     ]);
 
-                    // Delete child payment rows first (FK constraint safety)
-                    $deletedPaymentsCount = DB::table('order_payments')
-                        ->whereIn('order_id', $orderIds)
-                        ->delete();
+                    // Delete child payment rows first (FK constraint safety).
+                    // One model at a time so each deletion reaches the audit log.
+                    $deletedPaymentsCount = 0;
+                    OrderPayment::whereIn('order_id', $orderIds)->get()
+                        ->each(function (OrderPayment $payment) use (&$deletedPaymentsCount) {
+                            $payment->delete();
+                            $deletedPaymentsCount++;
+                        });
 
                     Log::info('ReservationController@destroy: Order payments deleted', [
                         'reservation_id'        => $reservation->id,
@@ -396,7 +524,8 @@ class ReservationService
                     ]);
 
                     // Delete the orders themselves
-                    $deletedOrdersCount = Order::whereIn('id', $orderIds)->delete();
+                    $orders->each(fn (Order $order) => $order->delete());
+                    $deletedOrdersCount = $orders->count();
 
                     Log::info('ReservationController@destroy: Orders deleted', [
                         'reservation_id'      => $reservation->id,

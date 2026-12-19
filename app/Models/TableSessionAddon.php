@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class TableSessionAddon extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'table_session_id',
         'inventory_item_id',

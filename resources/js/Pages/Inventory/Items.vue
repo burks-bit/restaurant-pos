@@ -1,7 +1,7 @@
 <template>
   <AuthenticatedLayout>
-    <div class="container mx-auto py-6">
-      <div class="p-4 bg-gray-50">
+    <div class="container">
+      <div class="bg-gray-50">
 
         <h1 class="text-2xl font-semibold mb-4 text-gray-900">
           Inventory Items
@@ -43,6 +43,19 @@
                 </option>
               </select>
             </div>
+
+            <div class="flex flex-col">
+              <label class="text-sm text-gray-600 mb-1">Type</label>
+              <select
+                v-model="selectedType"
+                class="border rounded px-3 py-2 text-sm w-40"
+              >
+                <option value="">All Types</option>
+                <option value="0">Wet</option>
+                <option value="1">Dry</option>
+                <option value="2">Vegetable</option>
+              </select>
+            </div>
           </div>
 
           <button
@@ -59,6 +72,7 @@
               <tr class="text-gray-900 text-left">
                 <th class="px-2 py-1 border">ID</th>
                 <th class="px-2 py-1 border">Name</th>
+                <th class="px-2 py-1 border">Type</th>
                 <th class="px-2 py-1 border">Category</th>
                 <th class="px-2 py-1 border">Unit</th>
                 <th class="px-2 py-1 border">Stock</th>
@@ -76,6 +90,7 @@
               >
                 <td class="px-2 py-1 border">{{ item.id }}</td>
                 <td class="px-2 py-1 border">{{ item.name }}</td>
+                <td class="px-2 py-1 border">{{ item.item_type_label }}</td>
                 <td class="px-2 py-1 border">{{ item.category.name }}</td>
                 <td class="px-2 py-1 border">{{ item.unit }}</td>
                 <td
@@ -85,7 +100,9 @@
                   {{ item.current_quantity }}
                 </td>
                 <td class="px-2 py-1 border">{{ item.usedToday || 0 }}</td>
-                <td class="px-2 py-1 border">₱{{ item.unit_price }}</td>
+                <td class="px-2 py-1 border">
+                  {{ Number(item.unit_price) > 0 ? `₱${Number(item.unit_price).toFixed(2)}` : '-' }}
+                </td>
                 <td class="px-2 py-1 border">{{ item.creator?.name }}</td>
                 <td class="px-2 py-1 border flex gap-2">
                   <button
@@ -100,17 +117,11 @@
                   >
                     <i class="fa fa-arrow-up"></i> Stock Out
                   </button>
-                  <button
-                    class="flex items-center gap-1 px-2 py-1 text-sm bg-yellow-500 text-white rounded hover:bg-yellow-600"
-                    @click="openPhysicalCount(item)"
-                  >
-                    <i class="fa fa-clipboard"></i> Count
-                  </button>
                 </td>
               </tr>
 
               <tr v-if="filteredItemsWithUsage.length === 0">
-                <td colspan="9" class="text-center py-6 text-gray-400">
+                <td colspan="10" class="text-center py-6 text-gray-400">
                   No items found
                 </td>
               </tr>
@@ -133,7 +144,8 @@
                 <input
                   type="number"
                   v-model="form.quantity"
-                  min="1"
+                  min="0.01"
+                  step="0.01"
                   required
                   class="w-full border-gray-300 rounded px-3 py-2 text-sm"
                 />
@@ -172,12 +184,14 @@
 
                 <button
                   type="submit"
-                  class="px-4 py-2 text-white rounded"
+                  :disabled="isSavingStock"
+                  class="px-4 py-2 text-white rounded disabled:opacity-50 disabled:cursor-not-allowed"
                   :class="mode === 'in'
                     ? 'bg-green-600 hover:bg-green-700'
                     : 'bg-red-600 hover:bg-red-700'"
                 >
-                  Save
+                  <span v-if="isSavingStock" class="fa fa-spinner fa-spin mr-1"></span>
+                  {{ isSavingStock ? 'Saving…' : 'Save' }}
                 </button>
               </div>
             </form>
@@ -203,9 +217,10 @@
                   type="number"
                   v-model="physicalCountForm.quantity"
                   min="0"
+                  step="0.01"
                   required
                   class="w-full border-gray-300 rounded px-3 py-2 text-sm"
-                  placeholder="e.g. 10"
+                  placeholder="e.g. 10 or 2.4"
                 />
               </div>
 
@@ -260,7 +275,7 @@
               </div>
 
               <div>
-                <label class="block text-sm font-medium mb-1">is Dry item?</label>
+                <label class="block text-sm font-medium mb-1">Item Type</label>
                 <select
                   v-model="newItem.is_dry"
                   class="w-full border-gray-300 rounded px-3 py-2 text-sm"
@@ -269,6 +284,7 @@
                   <option value="" disabled>Select</option>
                   <option value="0">Wet Ingredient</option>
                   <option value="1">Dry Ingredient</option>
+                  <option value="2">Vegetable</option>
                 </select>
               </div>
 
@@ -316,6 +332,7 @@
                   min="0"
                   step="0.01"
                   class="w-full border-gray-300 rounded px-3 py-2 text-sm"
+                  placeholder="Optional"
                 />
               </div>
 
@@ -325,7 +342,7 @@
                   type="text"
                   v-model="newItem.remarks"
                   class="w-full border-gray-300 rounded px-3 py-2 text-sm"
-                  required
+                  placeholder="Optional"
                 />
               </div>
 
@@ -353,9 +370,11 @@
 
                 <button
                   type="submit"
-                  class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  :disabled="isSavingItem"
+                  class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  Save
+                  <span v-if="isSavingItem" class="fa fa-spinner fa-spin mr-1"></span>
+                  {{ isSavingItem ? 'Saving…' : 'Save' }}
                 </button>
               </div>
             </form>
@@ -375,11 +394,14 @@ const {
   categories,
   search,
   selectedCategory,
+  selectedType,
   showModal,
   mode,
+  isSavingStock,
   selected,
   form,
   showAddItemModal,
+  isSavingItem,
   newItem,
   filteredItemsWithUsage,
   totalItems,

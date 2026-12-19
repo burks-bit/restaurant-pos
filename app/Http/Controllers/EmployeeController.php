@@ -7,6 +7,7 @@ use App\Models\EmployeeSchedule;
 use App\Services\EmployeeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class EmployeeController extends Controller
 {
@@ -81,6 +82,8 @@ class EmployeeController extends Controller
     {
         try {
             return $this->employeeService->updateEmployment($request, $employee, $employment);
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             Log::error('EmployeeController@updateEmployment failed: ' . $e->getMessage());
             return back()->with('error', 'Failed to update employment.');

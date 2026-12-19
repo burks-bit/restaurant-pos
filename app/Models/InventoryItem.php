@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class InventoryItem extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'category_id',
         'name',
@@ -23,7 +25,8 @@ class InventoryItem extends Model
 
     protected $casts = [
         'unit_price' => 'decimal:2', // or 'float'
-        'current_quantity' => 'decimal:1',
+        'current_quantity' => 'decimal:2',
+        'is_dry' => 'integer',
     ];
 
     public function category()
@@ -34,6 +37,11 @@ class InventoryItem extends Model
     public function movements()
     {
         return $this->hasMany(InventoryMovement::class);
+    }
+
+    public function dailyRecords()
+    {
+        return $this->hasMany(InventoryDailyRecord::class);
     }
 
     public function creator()

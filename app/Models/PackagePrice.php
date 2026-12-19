@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PackagePrice extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'package_id',
         'pax',

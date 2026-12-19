@@ -1,4 +1,4 @@
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { usePage, router } from '@inertiajs/vue3'
 import useRolePrefix from '@/Composables/useRolePrefix'
 
@@ -9,11 +9,33 @@ export function useInventoryItems() {
   const items = ref(page.props.items ?? [])
   const categories = ref(page.props.categories ?? [])
 
+  watch(
+    () => page.props.items,
+    (newItems) => {
+      items.value = newItems ?? []
+    }
+  )
+
   const search = ref('')
   const selectedCategory = ref('')
+  const selectedType = ref('')
+
+  const getItemType = (item) => {
+    if (item.is_dry === null || item.is_dry === undefined || item.is_dry === '') {
+      return 0
+    }
+    return Number(item.is_dry)
+  }
+
+  const itemTypeLabels = {
+    0: 'Wet',
+    1: 'Dry',
+    2: 'Vegetable',
+  }
 
   const showModal = ref(false)
   const mode = ref('in')
+  const isSavingStock = ref(false)
   const selected = ref({})
   const form = ref({
     quantity: '',
@@ -22,12 +44,13 @@ export function useInventoryItems() {
   })
 
   const showAddItemModal = ref(false)
+  const isSavingItem = ref(false)
   const newItem = ref({
     name: '',
     category_id: '',
     unit: '',
     current_quantity: 0,
-    unit_price: 0.00,
+    unit_price: '',
     orderable: 0,
     is_dry: 0,
     remarks: '',
@@ -47,7 +70,7 @@ export function useInventoryItems() {
       category_id: '',
       unit: '',
       current_quantity: 0,
-      unit_price: 0.00,
+      unit_price: '',
       orderable: 0,
       is_dry: 0,
       remarks: '',
@@ -111,6 +134,12 @@ export function useInventoryItems() {
       )
     }
 
+    if (selectedType.value !== '') {
+      filtered = filtered.filter(
+        (item) => getItemType(item) === Number(selectedType.value)
+      )
+    }
+
     return filtered
   })
 
@@ -120,8 +149,11 @@ export function useInventoryItems() {
         .filter((movement) => movement.type === 'stockout')
         .reduce((sum, movement) => sum + Number(movement.quantity || 0), 0)
 
+      const itemType = getItemType(item)
+
       return {
         ...item,
+        item_type_label: itemTypeLabels[itemType] ?? 'Wet',
         usedToday,
       }
     })
@@ -161,6 +193,10 @@ export function useInventoryItems() {
   }
 
   const submitStock = () => {
+    if (isSavingStock.value) return
+
+    isSavingStock.value = true
+
     const routeName =
       mode.value === 'in'
         ? `${prefix.value}.inventory.stock-in`
@@ -169,6 +205,9 @@ export function useInventoryItems() {
     router.post(route(routeName, selected.value.id), form.value, {
       onSuccess: () => {
         closeStockModal()
+      },
+      onFinish: () => {
+        isSavingStock.value = false
       },
     })
   }
@@ -184,9 +223,16 @@ export function useInventoryItems() {
   }
 
   const submitAddItem = () => {
+    if (isSavingItem.value) return
+
+    isSavingItem.value = true
+
     router.post(route(`${prefix.value}.inventory.items.store`), newItem.value, {
       onSuccess: () => {
         closeAddItemModal()
+      },
+      onFinish: () => {
+        isSavingItem.value = false
       },
     })
   }
@@ -196,13 +242,16 @@ export function useInventoryItems() {
     categories,
     search,
     selectedCategory,
+    selectedType,
 
     showModal,
     mode,
+    isSavingStock,
     selected,
     form,
 
     showAddItemModal,
+    isSavingItem,
     newItem,
 
     filteredItems,

@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class PettyCash extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'date',
         'total_amount',

@@ -10,6 +10,8 @@ use App\Models\OrderPayment;
 
 class Reservation extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     use HasFactory;
 
     protected $fillable = [
@@ -17,7 +19,8 @@ class Reservation extends Model
         'reservation_datetime', 'contact_number', 'remarks', 'status',
         'reservation_fee', 'fee_payment_method', 'fee_reference_no',
         'table_session_id','shift_id',
-        'package_id', 'package_pax', 'package_price'
+        'package_id', 'package_pax', 'package_price',
+        'created_by', 'updated_by',
     ];
  
     protected $casts = [
@@ -104,6 +107,16 @@ class Reservation extends Model
     public function package()
     {
         return $this->belongsTo(Package::class);
+    }
+
+    public function creator()
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function updater()
+    {
+        return $this->belongsTo(User::class, 'updated_by');
     }
 
     public function feeCollected(): float

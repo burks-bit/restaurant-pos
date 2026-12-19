@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class EmployeeDocument extends Model
 {
+    use \App\Models\Concerns\Auditable;
+
     protected $fillable = [
         'employee_id',
         'employment_detail_id',

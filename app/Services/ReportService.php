@@ -121,6 +121,27 @@ class ReportService
         return Excel::download(new SalesExport, 'sales-report.xlsx');
     }
 
+    private function applyInventoryItemTypeFilter($query, $itemType): void
+    {
+        if ($itemType === null || $itemType === '' || $itemType === 'all') {
+            return;
+        }
+
+        $type = (int) $itemType;
+
+        if ($type === 0) {
+            $query->where(function ($q) {
+                $q->where('is_dry', 0)->orWhereNull('is_dry');
+            });
+
+            return;
+        }
+
+        if (in_array($type, [1, 2], true)) {
+            $query->where('is_dry', $type);
+        }
+    }
+
     public function fetchInventoryReport(Request $request)
     {
 
@@ -147,16 +168,7 @@ class ReportService
             $itemsQuery->where('category_id', $categoryId);
         }
 
-        if ($itemType !== null && $itemType !== '' && $itemType !== 'all') {
-            if ($itemType === '0') {
-                $itemsQuery->where(function ($query) {
-                    $query->where('is_dry', false)
-                        ->orWhereNull('is_dry');
-                });
-            } else {
-                $itemsQuery->where('is_dry', true);
-            }
-        }
+        $this->applyInventoryItemTypeFilter($itemsQuery, $itemType);
 
         $items = $itemsQuery->get();
 
@@ -243,15 +255,7 @@ class ReportService
             $itemsQuery->where('category_id', $categoryId);
         }
 
-        if ($itemType !== null && $itemType !== '' && $itemType !== 'all') {
-            if ($itemType === '0') {
-                $itemsQuery->where(function ($q) {
-                    $q->where('is_dry', false)->orWhereNull('is_dry');
-                });
-            } else {
-                $itemsQuery->where('is_dry', true);
-            }
-        }
+        $this->applyInventoryItemTypeFilter($itemsQuery, $itemType);
 
         $items = $itemsQuery->get();
 
@@ -302,13 +306,15 @@ class ReportService
         // $filename = 'inventory_report_' . now()->format('Ymd_His') . '.xlsx';
         if($itemType == '0')
             $filename = 'HSB_Inventory_Wet_' . now()->format('Y-m-d') . '.xlsx';
-        
+
         else if($itemType == '1')
             $filename = 'HSB_Inventory_Dry_' . now()->format('Y-m-d') . '.xlsx';
-        
+
+        else if($itemType == '2')
+            $filename = 'HSB_Inventory_Vegetable_' . now()->format('Y-m-d') . '.xlsx';
+
         else
-            $filename = 'HSB_Inventory_All_' . now()->format('Y-m-d') . '.xlsx';{
-        }
+            $filename = 'HSB_Inventory_All_' . now()->format('Y-m-d') . '.xlsx';
         // $filename = 'HSB_Inventory_Meat_' . now()->format('Y-m-d') . '.xlsx';
 
         return Excel::download(
@@ -369,6 +375,7 @@ class ReportService
         $startDate  = $request->query('start_date');
         $endDate    = $request->query('end_date');
         $categoryId = $request->query('category_id');
+        $itemType   = $request->query('item_type');
 
         $today = now()->toDateString();
 
@@ -388,6 +395,8 @@ class ReportService
         if ($categoryId) {
             $itemsQuery->where('category_id', $categoryId);
         }
+
+        $this->applyInventoryItemTypeFilter($itemsQuery, $itemType);
 
         $items = $itemsQuery->get();
 
